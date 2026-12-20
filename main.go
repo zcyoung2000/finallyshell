@@ -49,6 +49,9 @@ type childWindow struct {
 // Post runs fn on the UI thread and redraws every window: the state fn
 // changes may show in any of them.
 func (p *platform) Post(fn func()) {
+	if p.win == nil {
+		return
+	}
 	p.win.Update(func() {
 		fn()
 		p.redrawChildren()
@@ -56,6 +59,9 @@ func (p *platform) Post(fn func()) {
 }
 
 func (p *platform) Redraw() {
+	if p.win == nil {
+		return
+	}
 	p.win.Invalidate()
 	p.redrawChildren()
 }
@@ -488,7 +494,6 @@ func main() {
 		plat := &platform{windows: map[app.WindowKind]*childWindow{}}
 		a := app.New(plat)
 		a.NewTab() // it starts on the start page
-		a.StartMCP()
 		var workArea mygo.Rectangle
 		if runtime.GOOS == "windows" {
 			workArea = mygo.Screen.PrimaryDisplay().WorkArea
@@ -534,6 +539,7 @@ func main() {
 				setAppMenu() // its Check for Updates… in the new language
 			}
 		})
+		a.StartMCP()
 		plat.watchUpdates()
 	})
 	if err := mygo.App.Run(); err != nil {

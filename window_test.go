@@ -158,3 +158,10 @@ func TestPlaceAt(t *testing.T) {
 		t.Errorf("no work area: (%d, %d)", x, y)
 	}
 }
+
+func TestPlatformNilWindowSafe(t *testing.T) {
+	p := &platform{windows: map[app.WindowKind]*childWindow{}}
+	// Must not panic if invoked during early startup before plat.win is assigned.
+	p.Redraw()
+	p.Post(func() {})
+}
