@@ -110,7 +110,7 @@ func (a *App) keyManagerView(c *ui.Context) {
 						ui.Spacer(c)
 						ui.Text(c, keyBits(key)).SingleLine()
 					}
-				}).Grow(1).MinHeight(0).Border(1, theme.Border).Radius(4)
+				}).Grow(1).MinHeight(0).Border(1, colors.line).Radius(8)
 				table.Children(func() {
 					if len(keys) == 0 {
 						ui.Column(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
@@ -142,7 +142,7 @@ func (a *App) keyManagerView(c *ui.Context) {
 				}
 			})
 		})
-		ui.Row(c).Gap(12).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
+		ui.Row(c).Gap(12).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(colors.line).Children(func() {
 			switch {
 			case k.err != nil:
 				ui.Text(c, k.err()).TextColor(theme.Danger).Grow(1).MinWidth(0)

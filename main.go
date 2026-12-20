@@ -127,6 +127,11 @@ func secondaryWindowOptions(spec app.WindowSpec, parent *mygo.Window, bounds myg
 		opts.Modal = spec.Modal
 		opts.DisableMinimize = true
 	}
+	if spec.Main {
+		applyMainWindowChrome(&opts)
+	} else if !spec.Modal {
+		applySecondaryWindowChrome(&opts, spec.HasSidebar)
+	}
 	return opts
 }
 
@@ -397,6 +402,31 @@ func (p *platform) mainWindow(kind app.WindowKind) *mygo.Window {
 	return nil
 }
 
+// macTrafficLightPos places the macOS window controls inside the top-left of
+// the sidebar, shifted down cleanly so no separate title bar strip is needed.
+var macTrafficLightPos = mygo.Point{X: 16, Y: 14}
+
+// applyMainWindowChrome gives a main window unified macOS chrome: a hidden
+// title bar with inset traffic lights and native sidebar vibrancy.
+func applyMainWindowChrome(opts *mygo.WindowOptions) {
+	applySecondaryWindowChrome(opts, true)
+}
+
+// applySecondaryWindowChrome gives a non-modal window unified macOS chrome:
+// a hidden title bar with inset traffic lights, and native sidebar vibrancy
+// when the window has a left sidebar.
+func applySecondaryWindowChrome(opts *mygo.WindowOptions, sidebar bool) {
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	pos := macTrafficLightPos
+	opts.TitleBarStyle = mygo.TitleBarHidden
+	opts.TrafficLightPosition = &pos
+	if sidebar {
+		opts.Vibrancy = mygo.VibrancySidebar
+	}
+}
+
 func mainWindowOptions(workArea mygo.Rectangle) mygo.WindowOptions {
 	opts := mygo.WindowOptions{Width: 1280, Height: 820, MinWidth: 900, MinHeight: 560}
 	// MyGo centers the window on the primary work area on Windows. Leave one
@@ -409,6 +439,7 @@ func mainWindowOptions(workArea mygo.Rectangle) mygo.WindowOptions {
 		opts.Height = min(opts.Height, max(1, workArea.Height-1))
 		opts.MinHeight = min(opts.MinHeight, opts.Height)
 	}
+	applyMainWindowChrome(&opts)
 	return opts
 }
 

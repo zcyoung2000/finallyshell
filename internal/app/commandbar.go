@@ -126,8 +126,8 @@ func historyKey(goos string) keyCombo {
 func (a *App) commandBar(c *ui.Context, s *Session) {
 	b := &s.bar
 	live := barLive(s)
-	row := ui.Row(c.Key("command-bar")).Padding(4, 8).Gap(6).AlignItems(ui.Center).
-		Background(theme.Background).BorderWidth(1, 0, 0, 0).BorderColor(colors.line)
+	row := ui.Row(c.Key("command-bar")).Padding(6, 10).Gap(8).AlignItems(ui.Center).
+		Background(theme.Background)
 	var input ui.Element
 	var button bool // History clicked
 	row.Children(func() {

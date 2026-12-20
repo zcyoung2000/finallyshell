@@ -62,7 +62,7 @@ func (a *App) passwordView(c *ui.Context) {
 		return
 	}
 	ui.Column(c).Width(380).Gap(12).Children(func() {
-		ui.Text(c, need.title()).FontSize(16).Bold()
+		ui.Text(c, need.title()).FontSize(16).FontWeight(600).LetterSpacing(-0.25)
 		ui.Column(c).Gap(2).Children(func() {
 			widgets.Muted(c, need.who)
 			if need.detail != "" {
@@ -106,9 +106,9 @@ func (a *App) pendingHostKey() *Session {
 func (a *App) hostKeyView(c *ui.Context, s *Session) {
 	q := s.hostKeyQ
 	ui.Column(c).Width(460).Gap(10).Children(func() {
-		ui.Text(c, locales.HostKeyTitle()).FontSize(16).Bold()
+		ui.Text(c, locales.HostKeyTitle()).FontSize(16).FontWeight(600).LetterSpacing(-0.25)
 		ui.Text(c, locales.HostKeyBody(q.Host))
-		ui.Column(c).Gap(4).Padding(8).Radius(6).Background(colors.note).Children(func() {
+		ui.Column(c).Gap(4).Padding(10, 12).Radius(8).Background(colors.note).Children(func() {
 			widgets.Muted(c, q.KeyType)
 			ui.Text(c, q.Fingerprint).Font("monospace").Selectable()
 		})
@@ -138,8 +138,8 @@ func (a *App) nameConflictView(c *ui.Context, q *replaceQuestion) {
 		q.yes(mode)
 	}
 	ui.Column(c).Width(460).Gap(12).Children(func() {
-		ui.Text(c, locales.NameConflictTitle(len(q.items), q.dir)).FontSize(16).Bold().MaxLines(3)
-		ui.Scroll(c).MaxHeight(196).Border(1, theme.Border).Radius(6).Children(func() {
+		ui.Text(c, locales.NameConflictTitle(len(q.items), q.dir)).FontSize(16).FontWeight(600).LetterSpacing(-0.25).MaxLines(3)
+		ui.Scroll(c).MaxHeight(196).Background(colors.panelCard).Border(1, colors.line).Radius(8).Children(func() {
 			ui.Column(c).PaddingY(4).Children(func() {
 				for _, it := range q.items {
 					kind := locales.NameConflictFile()

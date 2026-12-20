@@ -91,25 +91,33 @@ func (a *App) fileEditorKeys(c *ui.Context) {
 // changes, and a button that closes it.
 func (a *App) editorTabStrip(c *ui.Context) {
 	fe := &a.fe
-	ui.Row(c).Background(colors.sidebar).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).PaddingX(4).Shrink(0).Children(func() {
+	bar := c.TitleBar()
+	strip := ui.Row(c).Background(colors.sidebar).Gap(4).AlignItems(ui.Center).Shrink(0)
+	if bar.Height > 0 {
+		strip.MinHeight(bar.Height).Padding(5, max(bar.Right, 10), 5, bar.Left+10).DragWindow()
+	} else {
+		strip.Padding(5, 8)
+	}
+	strip.Children(func() {
 		tabs := ui.TabsBase(c, &fe.sel, len(fe.tabs))
-		tabs.List.Grow(1).MinWidth(0).Clip().Children(func() {
+		tabs.List.Grow(1).MinWidth(0).Gap(2).Clip().Children(func() {
 			for i, t := range fe.tabs {
-				tab := tabs.Tab(i).Row().Gap(6).AlignItems(ui.Center).Padding(7, 6, 6, 12).
-					MinWidth(0).Shrink(1).Tooltip(t.title()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
 				selected := i == fe.sel
-				if selected {
-					tab.Background(theme.Background).BorderWidth(2, 1, 0, 0).BorderColor(colors.line).
-						Padding(5, 6, 6, 12)
-				}
+				tab := tabs.Tab(i).Row().Gap(6).AlignItems(ui.Center).Padding(5, 6, 5, 10).Radius(6).
+					MinWidth(0).Shrink(1).Tooltip(t.title())
 				hovered := tab.Hovered()
+				switch {
+				case selected:
+					tab.Background(colors.tabActive)
+				case hovered:
+					tab.Background(theme.Text.Alpha(0.045))
+				}
 				tab.Children(func() {
-					if selected {
-						ui.Box(c).Absolute().Top(-2).Left(0).Right(0).Height(2).Background(theme.Accent)
-					}
 					ui.Icon(c, icons.Get("file-text")).FontSize(13).TextColor(theme.TextMuted)
 					name := ui.Text(c, t.name()).SingleLine().Shrink(1).MinWidth(0)
-					if !selected {
+					if selected {
+						name.FontWeight(600)
+					} else {
 						name.TextColor(theme.TextMuted)
 					}
 					a.tabCloseButton(c, t, hovered || selected)
@@ -156,9 +164,9 @@ func (a *App) editorToolbar(c *ui.Context, t *editTab) {
 		}
 	}
 	run := func(cmd editor.Command) func() { return func() { t.code.Run(cmd) } }
-	ui.Row(c).Gap(2).Padding(3, 8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Shrink(0).Children(func() {
+	ui.Row(c).Gap(2).Padding(4, 10).AlignItems(ui.Center).Shrink(0).Children(func() {
 		button("save", locales.Save(), ready && !t.saving && a.sftpFor(t) != nil, func() { a.saveTab(t, false) })
-		sep := func() { ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4) }
+		sep := func() { ui.Box(c).Width(6).Shrink(0) }
 		sep()
 		button("undo-2", locales.Undo(), ready && t.code.Buffer.CanUndo(), run(editor.Undo))
 		button("redo-2", locales.Redo(), ready && t.code.Buffer.CanRedo(), run(editor.Redo))
@@ -312,7 +320,7 @@ func fileErrText(err error, host string) string {
 // the caret's line and column, the encoding and the line endings on the
 // right; the last two are menus.
 func (a *App) editorStatusBar(c *ui.Context, t *editTab) {
-	ui.Row(c).Gap(4).Padding(2, 10).AlignItems(ui.Center).Background(colors.sidebar).BorderWidth(1, 0, 0, 0).BorderColor(colors.line).Shrink(0).Height(26).Children(func() {
+	ui.Row(c).Gap(4).Padding(2, 12).AlignItems(ui.Center).Background(colors.sidebar).Shrink(0).Height(26).Children(func() {
 		small := func(s string) ui.Element { return ui.Text(c, s).FontSize(12).SingleLine() }
 		status := ui.Row(c).Gap(5).Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Center)
 		status.Children(func() {

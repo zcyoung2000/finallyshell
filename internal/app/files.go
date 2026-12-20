@@ -262,7 +262,7 @@ func (a *App) filePanel(c *ui.Context) {
 	f.moveHint, f.moveRow = "", ""
 	defer a.moveFrameDone(c, f)
 	ui.Column(c.Key(s.ID)).Grow(1).Children(func() {
-		toolbar := ui.Row(c).Padding(4, 8).Gap(4).BorderWidth(0, 0, 1, 0).BorderColor(colors.line)
+		toolbar := ui.Row(c).Padding(4, 10, 6, 10).Gap(4)
 		if a.settings.FilePathBreadcrumbs {
 			toolbar.AlignItems(ui.Center)
 		}
@@ -285,7 +285,7 @@ func (a *App) filePanel(c *ui.Context) {
 				}
 			}
 			a.followButton(c, s)
-			ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4)
+			ui.Box(c).Width(6).Shrink(0)
 			// Their context menus also have the archive transfers.
 			uploadMenu := func(m *ui.Menu) {
 				t := fileTarget{place: fileMenuTable, s: s, in: f.cwd}
@@ -311,13 +311,13 @@ func (a *App) filePanel(c *ui.Context) {
 			if f.loading || f.moving {
 				ui.Spinner(c)
 			}
-			ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4)
+			ui.Box(c).Width(6).Shrink(0)
 			a.downloadsButton(c)
 		})
 		if f.err != nil {
 			ui.Text(c, fileErrorText(f.err)).TextColor(theme.Danger).Padding(4, 10)
 		}
-		split := ui.Split(c, &a.treeWidth, func() { a.dirTree(c, s) }, func() { a.fileTable(c, s) }).SplitReset(defaultTreeWidth).Grow(1)
+		split := ui.Split(c, &a.treeWidth, func() { a.dirTree(c, s) }, func() { a.fileTable(c, s) }).SplitGap(1).SplitReset(defaultTreeWidth).Grow(1)
 		a.splitMoved(c, split, &a.treeWidth, treeLimits)
 	})
 }

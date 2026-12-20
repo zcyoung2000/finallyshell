@@ -250,14 +250,14 @@ func (a *App) processPanel(c *ui.Context) {
 			return
 		}
 		split := ui.SplitVerticalPercent(c, &a.processes.listPct, func() { a.procList(c, s) }, func() { a.procDetails(c, s) }).
-			SplitReset(defaultProcListPct).Grow(1)
+			SplitGap(1).SplitReset(defaultProcListPct).Grow(1)
 		a.splitMoved(c, split, &a.processes.listPct, procListLimits)
 	})
 }
 
 func (a *App) procToolbar(c *ui.Context, s *Session) {
 	ps := &s.procs
-	ui.Row(c).Padding(4, 8).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
+	ui.Row(c).Padding(4, 10, 6, 10).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.SearchField(c, &ps.filter).Placeholder(locales.ProcFilter()).Label(locales.ProcFilter()).Width(320).Shrink(1).MinWidth(120)
 		switch {
 		case !execAllowed(s.Host):
@@ -482,23 +482,25 @@ func (a *App) procDetails(c *ui.Context, s *Session) {
 	ps.tab = min(max(ps.tab, 0), len(ps.tabs)-1)
 	closed := -1
 	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Background(colors.sidebar).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).PaddingX(4).Shrink(0).Children(func() {
+		ui.Row(c).Background(colors.sidebar).Padding(4, 8).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
 			tabs := ui.TabsBase(c, &ps.tab, len(ps.tabs))
-			tabs.List.Grow(1).MinWidth(0).Clip().Children(func() {
+			tabs.List.Grow(1).MinWidth(0).Gap(2).Clip().Children(func() {
 				for i, t := range ps.tabs {
-					tab := tabs.Tab(i).Row().Gap(6).AlignItems(ui.Center).Padding(5, 6, 4, 10).
-						MinWidth(0).Shrink(1).Tooltip(t.title()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
 					selected := i == ps.tab
-					if selected {
-						tab.Background(theme.Background)
-					}
+					tab := tabs.Tab(i).Row().Gap(6).AlignItems(ui.Center).Padding(4, 6, 4, 10).Radius(6).
+						MinWidth(0).Shrink(1).Tooltip(t.title())
 					hovered := tab.Hovered()
+					switch {
+					case selected:
+						tab.Background(colors.tabActive)
+					case hovered:
+						tab.Background(theme.Text.Alpha(0.045))
+					}
 					tab.Children(func() {
+						name := ui.Text(c, t.title()).SingleLine().Shrink(1).MinWidth(0).FontSize(12)
 						if selected {
-							ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(2).Background(theme.Accent)
-						}
-						name := ui.Text(c, t.title()).SingleLine().Shrink(1).MinWidth(0).FontSize(12.5)
-						if !selected {
+							name.FontWeight(600)
+						} else {
 							name.TextColor(theme.TextMuted)
 						}
 						if procTabClose(c, hovered || selected) {
@@ -557,7 +559,7 @@ func (a *App) procTabView(c *ui.Context, s *Session, t *procTab) {
 			return
 		}
 		split := ui.SplitPercent(c, &a.processes.fieldsPct, func() { a.procFields(c, t) }, func() { a.procEnv(c, t) }).
-			SplitReset(defaultProcFieldsPct).Grow(1)
+			SplitGap(1).SplitReset(defaultProcFieldsPct).Grow(1)
 		a.splitMoved(c, split, &a.processes.fieldsPct, procFieldsLimits)
 	})
 }

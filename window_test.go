@@ -1,6 +1,7 @@
 package main
 
 import (
+	"runtime"
 	"slices"
 	"testing"
 
@@ -8,6 +9,48 @@ import (
 
 	"github.com/egoist/mygo"
 )
+
+func TestMainWindowChromeOnDarwin(t *testing.T) {
+	opts := mainWindowOptions(mygo.Rectangle{})
+	if runtime.GOOS == "darwin" {
+		if opts.TitleBarStyle != mygo.TitleBarHidden {
+			t.Errorf("TitleBarStyle = %q, want %q", opts.TitleBarStyle, mygo.TitleBarHidden)
+		}
+		if opts.TrafficLightPosition == nil || *opts.TrafficLightPosition != macTrafficLightPos {
+			t.Errorf("TrafficLightPosition = %v, want %v", opts.TrafficLightPosition, macTrafficLightPos)
+		}
+		if opts.Vibrancy != mygo.VibrancySidebar {
+			t.Errorf("Vibrancy = %q, want %q", opts.Vibrancy, mygo.VibrancySidebar)
+		}
+	} else if opts.TitleBarStyle != "" || opts.TrafficLightPosition != nil || opts.Vibrancy != "" {
+		t.Errorf("non-darwin chrome unexpectedly set: %+v", opts)
+	}
+
+	parent := new(mygo.Window)
+	bounds := mygo.Rectangle{X: 100, Y: 200, Width: 1280, Height: 820}
+	spec := app.WindowSpec{Title: func() string { return "Finallyshell" }, Width: 1280, Height: 820, TopLevel: true, Main: true}
+	extraMain := secondaryWindowOptions(spec, parent, bounds)
+	if runtime.GOOS == "darwin" {
+		if extraMain.TitleBarStyle != mygo.TitleBarHidden || extraMain.Vibrancy != mygo.VibrancySidebar || extraMain.TrafficLightPosition == nil {
+			t.Errorf("additional main window missing macOS chrome: %+v", extraMain)
+		}
+		// Non-modal sidebar secondary windows (Options, Editor) get hidden titlebar + vibrancy.
+		sidebarWin := secondaryWindowOptions(app.WindowSpec{Title: func() string { return "Options" }, Width: 780, Height: 620, HasSidebar: true, CustomTitleBar: true}, parent, bounds)
+		if sidebarWin.TitleBarStyle != mygo.TitleBarHidden || sidebarWin.Vibrancy != mygo.VibrancySidebar || sidebarWin.TrafficLightPosition == nil {
+			t.Errorf("sidebar secondary window missing macOS chrome: %+v", sidebarWin)
+		}
+		// Non-modal non-sidebar windows (Manager) get hidden titlebar without vibrancy.
+		plainWin := secondaryWindowOptions(app.WindowSpec{Title: func() string { return "Manager" }, Width: 1000, Height: 640}, parent, bounds)
+		if plainWin.TitleBarStyle != mygo.TitleBarHidden || plainWin.Vibrancy != "" || plainWin.TrafficLightPosition == nil {
+			t.Errorf("plain secondary window chrome = %+v", plainWin)
+		}
+		// Modal sheets stay native macOS sheets with no hidden title bar override.
+		modalSheet := secondaryWindowOptions(app.WindowSpec{Title: func() string { return "Edit" }, Width: 700, Height: 640, Modal: true, HasSidebar: true}, parent, bounds)
+		if modalSheet.TitleBarStyle != "" || modalSheet.Vibrancy != "" || modalSheet.TrafficLightPosition != nil {
+			t.Errorf("modal sheet unexpectedly modified chrome: %+v", modalSheet)
+		}
+	}
+}
 
 func TestMainWindowOptionsFitsWorkArea(t *testing.T) {
 	for _, tt := range []struct {

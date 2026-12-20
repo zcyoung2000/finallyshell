@@ -130,9 +130,10 @@ func (a *App) openPanelWindow(s *Session, tab int) {
 		MinWidth: panelWinMinWidth, MinHeight: panelWinMinHeight,
 		// Escape cancels what the panel is doing, as a rename; it does not
 		// close the window.
-		OwnKeys:  true,
-		TopLevel: true,
-		Closed:   func() { a.panelWindowClosed(p) },
+		OwnKeys:        true,
+		TopLevel:       true,
+		CustomTitleBar: true,
+		Closed:         func() { a.panelWindowClosed(p) },
 	}, func(c *ui.Context) { a.panelWindowView(c, p) })
 }
 
@@ -298,11 +299,13 @@ func listLabel(s *Session) string {
 // itself, so the list never selects it. It does not drag: its session
 // takes it along. It reports whether the user closed it.
 func (a *App) panelRow(c *ui.Context, p *Session) (row ui.Element, closed bool) {
-	row = ui.Row(c).Gap(8).Padding(5, 4, 5, 8+panelIndent).Radius(5).AlignItems(ui.Center).
+	row = ui.Row(c).Gap(8).Padding(6, 6, 6, 8+panelIndent).Radius(7).AlignItems(ui.Center).
 		Tooltip(panelLabel(p)).Role(ui.RoleButton).Label(panelLabel(p)).Cursor(ui.CursorPointer)
 	hovered := row.Hovered()
-	if hovered {
-		row.Background(colors.line)
+	if row.Pressed() {
+		row.Background(theme.Text.Alpha(0.10))
+	} else if hovered {
+		row.Background(colors.cardHover)
 	}
 	row.ContextMenu(func(m *ui.Menu) {
 		if m.Item(locales.ShowPanelWindow()).Chosen() {

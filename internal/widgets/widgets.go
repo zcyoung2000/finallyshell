@@ -22,18 +22,25 @@ func IconButton(c *ui.Context, icon, label string) ui.Element {
 // returns, and flip the value.
 func ToggleIconButton(c *ui.Context, icon, label string, on bool) ui.Element {
 	t := c.Theme()
-	b := ui.Box(c.Key(icon+"|"+label)).Size(24, 24).Center().Radius(5).
+	b := ui.Box(c.Key(icon+"|"+label)).Size(24, 24).Center().Radius(6).
 		Role(ui.RoleToggleButton).Checked(on).Label(label).Tooltip(label).Shrink(0)
 	color := t.TextMuted
 	switch {
-	case on:
-		b.Background(t.Accent.Alpha(0.16))
+	case on && b.Pressed():
+		b.Background(t.Accent.Alpha(0.22))
 		color = t.Accent
+	case on:
+		b.Background(t.Accent.Alpha(0.14))
+		color = t.Accent
+	case b.Pressed():
+		b.Background(t.Text.Alpha(0.12))
+		color = t.Text
 	case b.Hovered():
-		b.Background(t.Text.Alpha(0.07))
+		b.Background(t.Text.Alpha(0.065))
+		color = t.Text
 	}
 	b.Children(func() {
-		ui.Icon(c, icons.Get(icon)).FontSize(15).TextColor(color)
+		ui.Icon(c, icons.Get(icon)).FontSize(14.5).TextColor(color)
 	})
 	return b
 }
@@ -41,19 +48,26 @@ func ToggleIconButton(c *ui.Context, icon, label string, on bool) ui.Element {
 // IconButtonBadge is an IconButton with count in a small badge at its
 // top right corner, none for 0.
 func IconButtonBadge(c *ui.Context, icon, label string, count int) ui.Element {
-	b := ui.Box(c.Key(icon+"|"+label)).Size(24, 24).Center().Radius(5).
+	t := c.Theme()
+	b := ui.Box(c.Key(icon+"|"+label)).Size(24, 24).Center().Radius(6).
 		Role(ui.RoleButton).Label(label).Tooltip(label).Shrink(0)
-	if b.Hovered() {
-		b.Background(c.Theme().Text.Alpha(0.07))
+	color := t.TextMuted
+	switch {
+	case b.Pressed():
+		b.Background(t.Text.Alpha(0.12))
+		color = t.Text
+	case b.Hovered():
+		b.Background(t.Text.Alpha(0.065))
+		color = t.Text
 	}
 	b.Children(func() {
-		ui.Icon(c, icons.Get(icon)).FontSize(15).TextColor(c.Theme().TextMuted)
+		ui.Icon(c, icons.Get(icon)).FontSize(14.5).TextColor(color)
 		if count > 0 {
 			text := strconv.Itoa(count)
 			if count > 99 {
 				text = "99+"
 			}
-			ui.Text(c, text).FontSize(9).Bold().TextColor(c.Theme().AccentText).Background(c.Theme().Accent).
+			ui.Text(c, text).FontSize(9).FontWeight(600).FontFeatures("tnum").TextColor(t.AccentText).Background(t.Accent).
 				MinWidth(13).Height(13).Radius(6.5).PaddingX(3).TextAlign(ui.Center).
 				Absolute().Top(-3).Right(-4).ZIndex(1).AccessHidden(true)
 		}
@@ -66,34 +80,36 @@ func Muted(c *ui.Context, s string) ui.Element {
 	return ui.Text(c, s).TextColor(c.Theme().TextMuted)
 }
 
-// chartColors are the colors of the bars and charts around what they
-// show, for the window's theme: the track and the outline of a bar, and
-// the outline of a chart, which is filled with the theme's background.
-func chartColors(t *ui.Theme) (track, barBorder, chartBorder ui.Color) {
+// chartSurfaces returns borderless translucent fills for monitor bars and
+// sparkline cards that sit cleanly over both opaque sidebars and vibrancy.
+func chartSurfaces(t *ui.Theme) (barTrack, chartCard ui.Color) {
 	if t.Dark {
-		return ui.Hex("#2a2a2f"), ui.Hex("#3f3f46"), ui.Hex("#2e2e33")
+		return ui.RGBA(255, 255, 255, 0.065), ui.RGBA(255, 255, 255, 0.048)
 	}
-	return ui.Hex("#e5e7eb"), ui.Hex("#d1d5db"), ui.Hex("#e5e7eb")
+	return ui.RGBA(0, 0, 0, 0.055), ui.RGBA(0, 0, 0, 0.038)
 }
 
 // UsageBar is a labeled bar filled to frac, from 0 to 1, with text over
-// it, as FinalShell's CPU and memory bars.
+// it, styled as a modern borderless macOS pill gauge.
 func UsageBar(c *ui.Context, label string, frac float64, text string, fill ui.Color) {
 	frac = math.Max(0, math.Min(1, frac))
-	track, border, _ := chartColors(c.Theme())
-	ui.Row(c).Gap(6).Children(func() {
-		ui.Text(c, label).Width(34).Shrink(0).SingleLine()
-		ui.Box(c).Grow(1).Height(18).Background(track).Border(1, border).Clip().Children(func() {
-			ui.Box(c).Absolute().Top(0).Left(0).Bottom(0).WidthPercent(float32(frac * 100)).Background(fill)
-			ui.Row(c).Fill().PaddingX(6).AlignItems(ui.Center).ZIndex(1).Children(func() {
-				ui.Text(c, text).FontSize(12).SingleLine()
+	t := c.Theme()
+	track, _ := chartSurfaces(t)
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, label).Width(34).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted).Shrink(0).SingleLine()
+		ui.Box(c).Grow(1).Height(19).Radius(5).Background(track).Clip().Children(func() {
+			if frac > 0 {
+				ui.Box(c).Absolute().Top(0).Left(0).Bottom(0).WidthPercent(float32(frac * 100)).Radius(5).Background(fill)
+			}
+			ui.Row(c).Fill().PaddingX(7).AlignItems(ui.Center).ZIndex(1).Children(func() {
+				ui.Text(c, text).FontSize(11.5).FontWeight(500).FontFeatures("tnum").SingleLine()
 			})
 		})
 	})
 }
 
-// Sparkline draws series as bars side by side, the newest on the right,
-// in a box room for n samples wide, labeled with the largest value.
+// Sparkline draws series as rounded micro-bars side by side, the newest on
+// the right, inside a soft borderless tonal card labeled with the peak value.
 func Sparkline(c *ui.Context, n int, series [][]float64, colors []ui.Color, format func(float64) string) {
 	peak := 0.0
 	for _, s := range series {
@@ -102,27 +118,42 @@ func Sparkline(c *ui.Context, n int, series [][]float64, colors []ui.Color, form
 		}
 	}
 	t := c.Theme()
-	_, _, border := chartColors(t)
-	ui.Box(c).Height(46).Background(t.Background).Border(1, border).Draw(func(p *ui.Painter, r ui.Rect) {
+	_, card := chartSurfaces(t)
+	peakBg := ui.RGBA(245, 245, 247, 0.86)
+	if t.Dark {
+		peakBg = ui.RGBA(26, 26, 30, 0.80)
+	}
+	ui.Box(c).Height(46).Radius(8).Background(card).Clip().Draw(func(p *ui.Painter, r ui.Rect) {
 		if peak <= 0 {
 			return
 		}
-		step := (r.W - 2) / float32(n)
+		const padX, padTop, padBot float32 = 4, 8, 4
+		usableW := r.W - 2*padX
+		usableH := r.H - padTop - padBot
+		if usableW <= 0 || usableH <= 0 {
+			return
+		}
+		step := usableW / float32(n)
 		for si, s := range series {
 			for i, v := range s {
-				x := r.X + 1 + float32(n-len(s)+i)*step
-				h := float32(v/peak) * (r.H - 4)
-				w := max(step*0.6, 1)
+				if v <= 0 {
+					continue
+				}
+				x := r.X + padX + float32(n-len(s)+i)*step
+				h := max(float32(v/peak)*usableH, 1.5)
+				w := max(step*0.62, 1.5)
 				if len(series) > 1 {
-					w = max(step*0.4, 1)
+					w = max(step*0.42, 1.2)
 					x += float32(si) * step * 0.45
 				}
-				p.Fill(ui.Rect{X: x, Y: r.Y + r.H - 2 - h, W: w, H: h}, colors[si], 0)
+				rad := min(w/2, 1.5)
+				p.Fill(ui.Rect{X: x, Y: r.Y + r.H - padBot - h, W: w, H: h}, colors[si], rad)
 			}
 		}
 	}).Children(func() {
-		ui.Text(c, format(peak)).FontSize(10).TextColor(t.TextMuted).Absolute().Top(1).Left(1).
-			Padding(0, 3).Radius(3).Background(t.Background.Alpha(0.85)).ZIndex(1)
+		ui.Text(c, format(peak)).FontSize(10).FontWeight(500).FontFeatures("tnum").TextColor(t.TextMuted).
+			Padding(1, 4).Radius(4).Background(peakBg).
+			Absolute().Top(3).Left(4).ZIndex(1)
 	})
 }
 

@@ -34,8 +34,8 @@ func (a *App) monitorPanel(c *ui.Context) {
 // session, or before the first stats, it is the skeleton FinalShell
 // shows: dashes and empty bars.
 func (a *App) serverView(c *ui.Context, s *Session) {
-	ui.Column(c).FillWidth().Padding(10, 10, 8, 10).Gap(6).Children(func() {
-		ui.Row(c).Gap(6).Children(func() {
+	ui.Column(c).FillWidth().Padding(8, 12, 10, 12).Gap(7).Children(func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ip := "-"
 			if s != nil {
 				ip = s.ip
@@ -43,9 +43,15 @@ func (a *App) serverView(c *ui.Context, s *Session) {
 					ip = s.Host.Addr
 				}
 			}
-			ui.Text(c, "IP "+ip).SingleLine().Grow(1).MinWidth(0)
+			ui.Text(c, "IP "+ip).FontSize(12.5).FontWeight(600).FontFeatures("tnum").SingleLine().Grow(1).MinWidth(0)
 			if s != nil {
-				cp := ui.Text(c, locales.Copy()).TextColor(theme.Accent).Cursor(ui.CursorPointer)
+				cp := ui.Text(c, locales.Copy()).FontSize(11.5).FontWeight(500).TextColor(theme.Accent).
+					Padding(2, 5).Radius(4).Cursor(ui.CursorPointer)
+				if cp.Pressed() {
+					cp.Background(theme.Accent.Alpha(0.18))
+				} else if cp.Hovered() {
+					cp.Background(theme.Accent.Alpha(0.10))
+				}
 				if cp.Clicked() {
 					c.WriteClipboard(ip)
 				}
@@ -56,11 +62,11 @@ func (a *App) serverView(c *ui.Context, s *Session) {
 		switch {
 		case s == nil:
 		case s.status != statusConnected:
-			widgets.Muted(c, s.statusText())
+			widgets.Muted(c, s.statusText()).FontSize(12)
 		case !execAllowed(s.Host):
-			widgets.Muted(c, locales.MonitorOff())
+			widgets.Muted(c, locales.MonitorOff()).FontSize(12)
 		case !s.stats.OK:
-			widgets.Muted(c, locales.ReadingServerInfo())
+			widgets.Muted(c, locales.ReadingServerInfo()).FontSize(12)
 		default:
 			st = &s.stats
 		}
@@ -79,24 +85,32 @@ func serverStats(c *ui.Context, st *monitor.Stats, hidden hiddenParts, net netPi
 	}
 	if st == nil {
 		if hidden.shows(partUptime) {
-			ui.Text(c, locales.UptimeUnknown())
-			ui.Text(c, locales.LoadAverage("-"))
+			ui.Column(c).Gap(2).Children(func() {
+				ui.Text(c, locales.UptimeUnknown()).FontSize(12).TextColor(theme.TextMuted)
+				ui.Text(c, locales.LoadAverage("-")).FontSize(12).TextColor(theme.TextMuted)
+			})
 		}
 		if hidden.shows(partCPU) {
-			widgets.UsageBar(c, locales.Cpu(), 0, "0%", colors.cpu)
-			widgets.UsageBar(c, locales.Memory(), 0, "0%", colors.mem)
-			widgets.UsageBar(c, locales.Swap(), 0, "0%", colors.swap)
+			ui.Column(c).Gap(5).Children(func() {
+				widgets.UsageBar(c, locales.Cpu(), 0, "0%", colors.cpu)
+				widgets.UsageBar(c, locales.Memory(), 0, "0%", colors.mem)
+				widgets.UsageBar(c, locales.Swap(), 0, "0%", colors.swap)
+			})
 		}
 		if hidden.shows(partProcesses) {
 			procTable(c, nil, nil)
 		}
 		if hidden.shows(partNetwork) {
-			netRow(c, 0, 0, "", "", nil)
-			widgets.Sparkline(c, monitor.HistoryLen, nil, nil, formatBytes)
+			ui.Column(c).Gap(4).Children(func() {
+				netRow(c, 0, 0, "", "", nil)
+				widgets.Sparkline(c, monitor.HistoryLen, nil, nil, formatBytes)
+			})
 		}
 		if hidden.shows(partLatency) {
-			latencyRow(c, "-")
-			widgets.Sparkline(c, monitor.HistoryLen, nil, nil, formatMillis)
+			ui.Column(c).Gap(4).Children(func() {
+				latencyRow(c, "-")
+				widgets.Sparkline(c, monitor.HistoryLen, nil, nil, formatMillis)
+			})
 		}
 		if hidden.shows(partDisks) {
 			diskTable(c, nil)
@@ -104,23 +118,31 @@ func serverStats(c *ui.Context, st *monitor.Stats, hidden hiddenParts, net netPi
 		return
 	}
 	if hidden.shows(partUptime) {
-		ui.Text(c, locales.UptimeDays(int(st.Uptime.Hours()/24)))
-		ui.Text(c, locales.LoadAverage(fmt.Sprintf("%.2f, %.2f, %.2f", st.Load[0], st.Load[1], st.Load[2])))
+		ui.Column(c).Gap(2).Children(func() {
+			ui.Text(c, locales.UptimeDays(int(st.Uptime.Hours()/24))).FontSize(12).FontFeatures("tnum")
+			ui.Text(c, locales.LoadAverage(fmt.Sprintf("%.2f, %.2f, %.2f", st.Load[0], st.Load[1], st.Load[2]))).FontSize(12).FontFeatures("tnum").TextColor(theme.TextMuted)
+		})
 	}
 	if hidden.shows(partCPU) {
-		widgets.UsageBar(c, locales.Cpu(), st.CPU/100, fmt.Sprintf("%.0f%%", st.CPU), colors.cpu)
-		widgets.UsageBar(c, locales.Memory(), ratio(st.MemUsed, st.MemTotal), usage(st.MemUsed, st.MemTotal), colors.mem)
-		widgets.UsageBar(c, locales.Swap(), ratio(st.SwapUsed, st.SwapTotal), usage(st.SwapUsed, st.SwapTotal), colors.swap)
+		ui.Column(c).Gap(5).Children(func() {
+			widgets.UsageBar(c, locales.Cpu(), st.CPU/100, fmt.Sprintf("%.0f%%", st.CPU), colors.cpu)
+			widgets.UsageBar(c, locales.Memory(), ratio(st.MemUsed, st.MemTotal), usage(st.MemUsed, st.MemTotal), colors.mem)
+			widgets.UsageBar(c, locales.Swap(), ratio(st.SwapUsed, st.SwapTotal), usage(st.SwapUsed, st.SwapTotal), colors.swap)
+		})
 	}
 	if hidden.shows(partProcesses) {
 		procTable(c, st.Procs, openProcs)
 	}
 	if hidden.shows(partNetwork) {
-		netGraph(c, st, net)
+		ui.Column(c).Gap(4).Children(func() {
+			netGraph(c, st, net)
+		})
 	}
 	if hidden.shows(partLatency) {
-		latencyRow(c, formatLatency(st.Latency))
-		widgets.Sparkline(c, monitor.HistoryLen, [][]float64{st.LatHist}, []ui.Color{latencyChart}, formatMillis)
+		ui.Column(c).Gap(4).Children(func() {
+			latencyRow(c, formatLatency(st.Latency))
+			widgets.Sparkline(c, monitor.HistoryLen, [][]float64{st.LatHist}, []ui.Color{latencyChart}, formatMillis)
+		})
 	}
 	if hidden.shows(partDisks) {
 		diskTable(c, st.Disks)
@@ -132,23 +154,23 @@ func formatMillis(v float64) string { return fmt.Sprintf("%.0f", v) }
 // netRow is the speeds above the network graph and, at the right, label:
 // the button of the interfaces' menu when there is a menu.
 func netRow(c *ui.Context, tx, rx float64, label, tip string, menu func(m *ui.Menu)) {
-	ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-		ui.Text(c, "↑"+formatBytes(tx)).TextColor(colors.tx).Shrink(0)
-		ui.Text(c, "↓"+formatBytes(rx)).TextColor(colors.rx).Shrink(0)
+	ui.Row(c).Gap(8).Margin(2, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, "↑"+formatBytes(tx)).FontSize(11.5).FontWeight(500).FontFeatures("tnum").TextColor(colors.tx).Shrink(0)
+		ui.Text(c, "↓"+formatBytes(rx)).FontSize(11.5).FontWeight(500).FontFeatures("tnum").TextColor(colors.rx).Shrink(0)
 		ui.Spacer(c)
 		if menu != nil {
 			netLabelButton(c, label, tip, menu)
 		} else {
-			widgets.Muted(c, label)
+			widgets.Muted(c, label).FontSize(11)
 		}
 	})
 }
 
 func latencyRow(c *ui.Context, latency string) {
-	ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-		ui.Text(c, latency).TextColor(theme.Accent)
+	ui.Row(c).Gap(8).Margin(2, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, latency).FontSize(11.5).FontWeight(500).FontFeatures("tnum").TextColor(theme.Accent)
 		ui.Spacer(c)
-		widgets.Muted(c, locales.Latency())
+		widgets.Muted(c, locales.Latency()).FontSize(11)
 	})
 }
 
@@ -167,39 +189,42 @@ func usage(used, total uint64) string {
 // process manager with open, when it is not nil.
 func procTable(c *ui.Context, procs []monitor.Proc, open func()) {
 	headText := colors.procHeadText
-	table := ui.Column(c).Border(1, colors.frame).Background(colors.procTable)
+	table := ui.Column(c).Radius(8).Background(colors.procTable).Padding(4, 0).Clip()
 	if open != nil {
 		table.Cursor(ui.CursorPointer).Tooltip(locales.OpenProcesses()).Role(ui.RoleButton).Label(locales.OpenProcesses())
+		if table.Hovered() {
+			table.Background(colors.cardHover)
+		}
 		if table.Clicked() {
 			open()
 		}
 	}
 	table.Children(func() {
-		ui.Row(c).Background(colors.procHead).PaddingX(6).Height(20).Children(func() {
-			ui.Text(c, locales.Memory()).Width(54).TextColor(headText).FontSize(12)
-			ui.Text(c, locales.Cpu()).Width(40).TextColor(headText).FontSize(12)
-			ui.Text(c, locales.Command()).TextColor(headText).FontSize(12)
+		ui.Row(c).Padding(2, 8, 3, 8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.Memory()).Width(52).TextColor(headText).FontSize(11).FontWeight(600)
+			ui.Text(c, locales.Cpu()).Width(38).TextColor(headText).FontSize(11).FontWeight(600)
+			ui.Text(c, locales.Command()).TextColor(headText).FontSize(11).FontWeight(600)
 		})
 		for i, p := range procs {
-			ui.Row(c.Key(i)).PaddingX(6).Height(19).Children(func() {
-				ui.Text(c, formatBytes(float64(p.RSS))).Width(54).FontSize(12)
-				ui.Text(c, fmt.Sprintf("%.1f", p.CPU)).Width(40).FontSize(12)
-				ui.Text(c, p.Name).FontSize(12).SingleLine().Grow(1).MinWidth(0)
+			ui.Row(c.Key(i)).PaddingX(8).Height(19).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, formatBytes(float64(p.RSS))).Width(52).FontSize(11.5).FontFeatures("tnum")
+				ui.Text(c, fmt.Sprintf("%.1f", p.CPU)).Width(38).FontSize(11.5).FontFeatures("tnum").TextColor(theme.TextMuted)
+				ui.Text(c, p.Name).FontSize(11.5).SingleLine().Grow(1).MinWidth(0)
 			})
 		}
 	})
 }
 
 func diskTable(c *ui.Context, disks []monitor.Disk) {
-	ui.Column(c).Margin(6, 0, 0, 0).Border(1, colors.frame).Background(colors.diskTable).Children(func() {
-		ui.Row(c).PaddingX(6).Height(20).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.Text(c, locales.DiskPath()).Grow(1).FontSize(12)
-			ui.Text(c, locales.DiskFreeSize()).FontSize(12)
+	ui.Column(c).Margin(2, 0, 0, 0).Radius(8).Background(colors.diskTable).Padding(4, 0).Clip().Children(func() {
+		ui.Row(c).Padding(2, 8, 3, 8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.DiskPath()).Grow(1).FontSize(11).FontWeight(600).TextColor(theme.TextMuted)
+			ui.Text(c, locales.DiskFreeSize()).FontSize(11).FontWeight(600).TextColor(theme.TextMuted)
 		})
 		for i, d := range disks {
-			ui.Row(c.Key(i)).PaddingX(6).Height(19).Gap(6).Children(func() {
-				ui.Text(c, d.Mount).FontSize(12).SingleLine().Grow(1).MinWidth(0)
-				ui.Text(c, formatBytes(float64(d.Avail))+"/"+formatBytes(float64(d.Size))).FontSize(12)
+			ui.Row(c.Key(i)).PaddingX(8).Height(19).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, d.Mount).FontSize(11.5).SingleLine().Grow(1).MinWidth(0)
+				ui.Text(c, formatBytes(float64(d.Avail))+"/"+formatBytes(float64(d.Size))).FontSize(11.5).FontFeatures("tnum").TextColor(theme.TextMuted)
 			})
 		}
 	})
@@ -208,7 +233,7 @@ func diskTable(c *ui.Context, disks []monitor.Disk) {
 // sessionPanel is the list of open sessions: the vertical tabs, or the
 // saved connections on the other page of the panel (conntree.go).
 func (a *App) sessionPanel(c *ui.Context) {
-	ui.Column(c).Fill().BorderWidth(1, 0, 0, 0).BorderColor(colors.frame).Children(func() {
+	ui.Column(c).Fill().Children(func() {
 		a.leftPanelHeader(c)
 		if a.left.page == leftConnections {
 			a.connectionPage(c)
@@ -246,7 +271,7 @@ func (a *App) sessionPanel(c *ui.Context) {
 				chosen = i
 			}
 			a.placeRow(row, i)
-		}).Grow(1).Padding(0, 4, 4, 4).ContextMenu(func(m *ui.Menu) {
+		}).Grow(1).Padding(2, 8, 8, 8).ContextMenu(func(m *ui.Menu) {
 			if m.Item(locales.CloseAllSessions()).Danger().Disabled(len(a.sessions) == 0).Chosen() {
 				closeAll = true
 			}
@@ -295,8 +320,15 @@ func (a *App) sessionRow(c *ui.Context, s *Session, active bool) (row ui.Element
 	if s.isPanelTab() {
 		return a.panelRow(c, s)
 	}
-	row = ui.Row(c).Gap(8).Padding(5, 4, 5, 8).Radius(5)
+	row = ui.Row(c).Gap(8).Padding(6, 6, 6, 8).Radius(7)
 	hovered := row.Hovered()
+	if !active {
+		if row.Pressed() {
+			row.Background(theme.Text.Alpha(0.10))
+		} else if hovered {
+			row.Background(colors.cardHover)
+		}
+	}
 	a.dragRow(c, row, s, active)
 	if s.isNewTab() {
 		row.ContextMenu(func(m *ui.Menu) {
@@ -378,29 +410,56 @@ func rowText(c *ui.Context, name, sub string, active, hovered bool) bool {
 // rowLines is rowText with its name line built by name: the field of a
 // row being renamed (rename.go).
 func rowLines(c *ui.Context, name func(), sub string, active, hovered bool) bool {
-	ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+	ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 		name()
 		ui.Text(c, sub).FontSize(11.5).SingleLine().TextColor(rowSubColor(active))
 	})
-	closeBtn := widgets.IconButton(c, "x", locales.CloseSession()).Size(20, 20)
+	closeBtn := ui.Box(c.Key("x|"+locales.CloseSession())).Size(20, 20).Center().Radius(5).
+		Role(ui.RoleButton).Label(locales.CloseSession()).Tooltip(locales.CloseSession()).Shrink(0)
 	if !hovered && !active {
 		closeBtn.Invisible()
+	} else {
+		fg := theme.TextMuted
+		hoverBg, pressBg := theme.Text.Alpha(0.08), theme.Text.Alpha(0.14)
+		if active {
+			fg = theme.AccentText.Alpha(0.85)
+			hoverBg, pressBg = theme.AccentText.Alpha(0.18), theme.AccentText.Alpha(0.28)
+		}
+		switch {
+		case closeBtn.Pressed():
+			closeBtn.Background(pressBg)
+			if !active {
+				fg = theme.Text
+			} else {
+				fg = theme.AccentText
+			}
+		case closeBtn.Hovered():
+			closeBtn.Background(hoverBg)
+			if !active {
+				fg = theme.Text
+			} else {
+				fg = theme.AccentText
+			}
+		}
+		closeBtn.Children(func() {
+			ui.Icon(c, icons.Get("x")).FontSize(13).TextColor(fg)
+		})
 	}
 	return closeBtn.Clicked()
 }
 
 // rowName is the name line of a session row.
 func rowName(c *ui.Context, name string, active bool) ui.Element {
-	t := ui.Text(c, name).SingleLine()
+	t := ui.Text(c, name).SingleLine().FontWeight(500)
 	if active {
-		t.Bold()
+		t.FontWeight(600)
 	}
 	return t
 }
 
 func rowSubColor(active bool) ui.Color {
 	if active {
-		return theme.AccentText.Alpha(0.8)
+		return theme.AccentText.Alpha(0.82)
 	}
 	return theme.TextMuted
 }

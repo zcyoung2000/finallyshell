@@ -699,7 +699,7 @@ func (a *App) managerTable(c *ui.Context, later *[]func()) {
 		if h.Deleted() {
 			cell.Tooltip(locales.DeletedAt(h.DeletedAt.Local().Format("2006-01-02 15:04")))
 		}
-	}).Grow(1).Border(1, theme.Border).Radius(4)
+	}).Grow(1).Border(1, colors.line).Radius(8)
 	dropZone(table, managerItem{}, m.filter)
 	m.over = over
 	table.Children(func() {

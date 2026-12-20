@@ -54,6 +54,13 @@ type WindowSpec struct {
 	// Main makes the window a main window after the first (mainwin.go):
 	// it hides to the tray with the first, and shows again with it.
 	Main bool
+	// HasSidebar tells the platform that the window has a left navigation
+	// sidebar eligible for native macOS sidebar vibrancy.
+	HasSidebar bool
+	// CustomTitleBar tells openWindow that the view integrates c.TitleBar()
+	// itself (in its sidebar or tab strip) rather than needing the generic
+	// frameless header bar.
+	CustomTitleBar bool
 	// Cascade opens the window offset down and right from Parent's corner,
 	// as a new browser window opens, rather than centered over it.
 	Cascade bool
@@ -113,20 +120,31 @@ func (a *App) openWindow(spec WindowSpec, view func(c *ui.Context)) {
 	}
 	spec.Width, spec.Height = max(spec.Width, spec.MinWidth), max(spec.Height, spec.MinHeight)
 	a.windows[spec.Kind] = true
-	kind, title, sheet, ownKeys, closed := spec.Kind, spec.Title, spec.Modal && sheets, spec.OwnKeys, spec.Closed
+	kind, title, sheet, ownKeys, customBar, closed := spec.Kind, spec.Title, spec.Modal && sheets, spec.OwnKeys, spec.Main || spec.CustomTitleBar, spec.Closed
 	a.plat.OpenWindow(spec, func(c *ui.Context) {
 		useTheme(c)
 		if !ownKeys && (c.Shortcut(0, ui.KeyEscape) || a.closeWindowShortcut(c)) {
 			a.closeWindow(kind)
 		}
-		if !sheet {
-			view(c)
+		if sheet {
+			ui.Column(c).Fill().Children(func() {
+				ui.Text(c, title()).FontSize(14).FontWeight(600).TextAlign(ui.Center).Padding(12, 16, 4, 16).Shrink(0)
+				ui.Column(c).Grow(1).MinHeight(0).Children(func() { view(c) })
+			})
 			return
 		}
-		ui.Column(c).Fill().Children(func() {
-			ui.Text(c, title()).Bold().TextAlign(ui.Center).Padding(10, 16, 2, 16).Shrink(0)
-			ui.Column(c).Grow(1).MinHeight(0).Children(func() { view(c) })
-		})
+		if bar := c.TitleBar(); !customBar && bar.Height > 0 {
+			side := max(bar.Left+12, bar.Right+12)
+			ui.Column(c).Fill().Background(theme.Background).Children(func() {
+				ui.Row(c).Height(bar.Height).FillWidth().Shrink(0).Padding(0, side, 0, side).
+					Justify(ui.Center).AlignItems(ui.Center).DragWindow().Children(func() {
+					ui.Text(c, title()).FontSize(13).FontWeight(600).TextColor(theme.TextMuted).SingleLine().Ellipsis("…")
+				})
+				ui.Column(c).Grow(1).MinHeight(0).FillWidth().Children(func() { view(c) })
+			})
+			return
+		}
+		view(c)
 	}, func() {
 		delete(a.windows, kind)
 		if closed != nil {

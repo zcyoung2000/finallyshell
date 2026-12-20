@@ -29,12 +29,19 @@ type NavState struct {
 }
 
 // NavWidth is the width of the tree of NavPages, in DIPs.
-const NavWidth = 168
+const NavWidth = 176
 
 // NavPages is a window of pages, as a preferences window's: a tree of
 // their titles on the left, the page chosen on the right, under its
 // title. Every entry with children starts open.
 func NavPages(c *ui.Context, s *NavState, pages []NavPage) ui.Element {
+	return NavPagesWithFooter(c, s, pages, nil)
+}
+
+// NavPagesWithFooter is NavPages with an optional footer pinned to the bottom
+// of the right content pane so the left navigation sidebar runs full height,
+// matching macOS System Settings.
+func NavPagesWithFooter(c *ui.Context, s *NavState, pages []NavPage, footer func(c *ui.Context)) ui.Element {
 	byID := make(map[string]*NavPage, len(pages))
 	children := map[string][]string{}
 	var roots []string
@@ -58,31 +65,67 @@ func NavPages(c *ui.Context, s *NavState, pages []NavPage) ui.Element {
 	}
 	s.row = navRow(s.Page, roots, children, &s.tree.Open)
 	s.tree.List.Selected = &s.row
+	// Keep the active section clearly highlighted in the accent color even
+	// while a text input on the right pane holds keyboard focus.
+	s.tree.List.KeepAccent = true
 
 	t := c.Theme()
+	bar := c.TitleBar()
+	vibrant := c.Vibrancy() && !c.Preferences().ReduceTransparency
+	if vibrant {
+		c.Root().Background(ui.Transparent)
+	}
+	sep := ui.RGBA(0, 0, 0, 0.075)
+	if t.Dark {
+		sep = ui.RGBA(255, 255, 255, 0.075)
+	}
 	return ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
-		ui.Outline(c, &s.tree, roots, func(id string) []string {
-			return children[id]
-		}, func(id string) {
-			ui.Text(c, byID[id].Title()).SingleLine()
-		}).Width(NavWidth).Shrink(0).Padding(6, 4).
-			BorderWidth(0, 1, 0, 0).BorderColor(t.Border)
+		side := ui.Column(c).Width(NavWidth).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(sep)
+		if !vibrant {
+			side.Background(t.Surface)
+		}
+		side.Children(func() {
+			if bar.Height > 0 {
+				ui.Row(c).Height(bar.Height).FillWidth().Shrink(0).DragWindow()
+			}
+			topPad := float32(10)
+			if bar.Height > 0 {
+				topPad = 4
+			}
+			ui.Outline(c, &s.tree, roots, func(id string) []string {
+				return children[id]
+			}, func(id string) {
+				ui.Text(c, byID[id].Title()).SingleLine()
+			}).Grow(1).MinHeight(0).Padding(topPad, 8, 10, 8)
+		})
 		if s.row >= 0 && s.row < s.tree.Rows() {
 			s.Page = s.tree.Item(s.row)
 		}
 		page := byID[s.Page]
-		ui.Column(c.Key(s.Page)).Grow(1).MinWidth(0).Children(func() {
-			if page == nil {
-				return
-			}
-			ui.Text(c, page.Title()).FontSize(15).Bold().Padding(14, 18, 8, 18)
-			ui.Scroll(c).Grow(1).Children(func() {
-				ui.Column(c).Padding(4, 18, 14, 18).Gap(10).Children(func() {
-					if page.View != nil {
-						page.View(c)
-					}
+		ui.Column(c.Key(s.Page)).Grow(1).MinWidth(0).Background(t.Background).Children(func() {
+			if page != nil {
+				head := ui.Row(c).FillWidth().Shrink(0).AlignItems(ui.Center).DragWindow()
+				if bar.Height > 0 {
+					head.MinHeight(max(bar.Height+4, 46)).Padding(12, 22, 6, 22)
+				} else {
+					head.Padding(16, 22, 8, 22)
+				}
+				head.Children(func() {
+					ui.Text(c, page.Title()).FontSize(17).FontWeight(600).LetterSpacing(-0.3).SingleLine()
 				})
-			})
+				ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
+					ui.Column(c).Padding(4, 22, 16, 22).Gap(10).Children(func() {
+						if page.View != nil {
+							page.View(c)
+						}
+					})
+				})
+			} else {
+				ui.Box(c).Grow(1)
+			}
+			if footer != nil {
+				footer(c)
+			}
 		})
 	})
 }

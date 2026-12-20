@@ -498,7 +498,7 @@ func (a *App) keyDialogView(c *ui.Context) {
 				ui.Text(c, locales.KeyImportNote(storeName())).FontSize(12).TextColor(theme.Accent).Grow(1).MinWidth(0)
 			})
 		})
-		ui.Row(c).Gap(8).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
+		ui.Row(c).Gap(8).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(colors.line).Children(func() {
 			switch {
 			case d.saveErr != nil:
 				ui.Text(c, d.saveErr()).TextColor(theme.Danger).Grow(1).MinWidth(0)

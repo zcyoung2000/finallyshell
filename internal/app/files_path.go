@@ -21,12 +21,14 @@ func (a *App) filePathBar(c *ui.Context, s *Session) {
 	}
 
 	editing := f.pathEditing
-	border := theme.Border
+	border := colors.line
+	bg := theme.Surface
 	if editing {
 		border = theme.Accent
+		bg = theme.Background
 	}
-	bar := ui.Row(c.Key("file-path")).Grow(filePathGrow).MinWidth(0).Height(30).AlignItems(ui.Center).
-		PaddingX(3).Radius(5).Background(theme.Background).Border(1, border)
+	bar := ui.Row(c.Key("file-path")).Grow(filePathGrow).MinWidth(0).Height(28).AlignItems(ui.Center).
+		PaddingX(4).Radius(7).Background(bg).Border(1, border)
 	bar.Children(func() {
 		var restoreFocus bool
 		if editing {

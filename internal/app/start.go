@@ -170,7 +170,7 @@ func (a *App) startPage(c *ui.Context, tab *Session) {
 			a.startEmpty(c, tab)
 			return
 		}
-		ui.Column(c).Fill().MaxWidth(820).AlignSelf(ui.Center).Padding(24, 28, 16, 28).Gap(12).Children(func() {
+		ui.Column(c).Fill().MaxWidth(840).AlignSelf(ui.Center).Padding(28, 32, 18, 32).Gap(14).Children(func() {
 			a.quickConnect(c, tab, st)
 		})
 	})
@@ -180,11 +180,11 @@ func (a *App) startPage(c *ui.Context, tab *Session) {
 // manager's button is there too, as it is where a new user imports the
 // hosts of another client. A local terminal opens from it too, in tab.
 func (a *App) startEmpty(c *ui.Context, tab *Session) {
-	ui.Column(c).Fill().Center().Gap(12).Children(func() {
-		ui.Icon(c, icons.Get("server")).FontSize(40).TextColor(theme.TextMuted)
-		ui.Text(c, locales.NoHostsTitle()).FontSize(16)
+	ui.Column(c).Fill().Center().Gap(14).DragWindow().Children(func() {
+		ui.Icon(c, icons.Get("server")).FontSize(40).TextColor(theme.TextMuted.Alpha(0.65))
+		ui.Text(c, locales.NoHostsTitle()).FontSize(18).FontWeight(600).LetterSpacing(-0.3)
 		widgets.Muted(c, locales.NoHostsBody()).TextAlign(ui.Center).MaxWidth(480)
-		ui.Column(c).Gap(8).Width(200).Children(func() {
+		ui.Column(c).Gap(8).Width(200).Margin(4, 0, 0, 0).Children(func() {
 			if ui.PrimaryButton(c, locales.NewConnection()).AutoFocus().Clicked() {
 				a.startNewConnection()
 			}
@@ -224,9 +224,9 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 	}
 	var connect *config.Host
 	var local bool // Local terminal clicked
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, locales.QuickConnect()).FontSize(16).Bold().Grow(1)
-		search := ui.SearchField(c, &st.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Width(300).AutoFocus()
+	ui.Row(c).Gap(12).AlignItems(ui.Center).DragWindow().Children(func() {
+		ui.Text(c, locales.QuickConnect()).FontSize(20).FontWeight(600).LetterSpacing(-0.4).Grow(1)
+		search := ui.SearchField(c, &st.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Width(290).AutoFocus()
 		if search.Changed() {
 			rows = quickRows(quickHosts(a.hosts, st.query))
 			hostAt = hostRows(rows)
@@ -251,10 +251,10 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 			connect = rows[hostAt[max(slices.Index(hostAt, st.row), 0)]].host
 		}
 	})
-	ui.Column(c).Grow(1).MinHeight(0).Border(1, theme.Border).Radius(6).Clip().Children(func() {
-		// The list pads its rows by 4 more.
-		ui.Row(c).Gap(12).Padding(6, 16).Background(colors.tableHead).BorderWidth(0, 0, 1, 0).BorderColor(theme.Border).Children(func() {
-			quickColumns(c, theme.TextMuted, locales.HostColName(), locales.HostColHost(), locales.HostColUser())
+	ui.Column(c).Grow(1).MinHeight(0).Background(colors.panelCard).Border(1, colors.line).Radius(10).Clip().Children(func() {
+		// The list pads its rows by 6 more.
+		ui.Row(c).Gap(12).Padding(8, 18).Background(colors.tableHead).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
+			quickHeaderCols(c, locales.HostColName(), locales.HostColHost(), locales.HostColUser())
 		})
 		st.list.Selected = &st.row
 		st.list.Key = func(i int) any {
@@ -273,33 +273,44 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 		list := ui.List(c, &st.list, len(rows), func(i int) {
 			h := rows[i].host
 			if h == nil {
-				ui.Text(c, rows[i].header.String()).FontSize(12).Bold().TextColor(theme.TextMuted).Padding(8, 12, 4, 12).Background(theme.Background)
+				ui.Text(c, rows[i].header.String()).FontSize(11.5).FontWeight(600).LetterSpacing(0.2).
+					TextColor(theme.TextMuted).Padding(10, 12, 4, 12).Background(colors.panelCard)
 				return
 			}
-			color := theme.Text
-			if i == st.row {
-				color = theme.AccentText
+			selected := i == st.row
+			titleColor := theme.Text
+			metaColor := theme.TextMuted
+			if selected {
+				titleColor = theme.AccentText
+				metaColor = theme.AccentText.Alpha(0.82)
 			}
-			row := ui.Row(c).Gap(12).Padding(7, 12).Cursor(ui.CursorPointer).AlignItems(ui.Center)
+			row := ui.Row(c).Gap(12).Padding(8, 12).Radius(7).Cursor(ui.CursorPointer).AlignItems(ui.Center)
+			if !selected {
+				if row.Pressed() {
+					row.Background(theme.Text.Alpha(0.09))
+				} else if row.Hovered() {
+					row.Background(colors.cardHover)
+				}
+			}
 			if row.Clicked() {
 				connect = h
 			}
 			row.Children(func() {
-				ui.Row(c).Gap(8).Grow(3).Basis(0).MinWidth(0).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, icons.Get("server")).FontSize(14).TextColor(color.Alpha(0.7))
-					ui.Text(c, h.Title()).SingleLine().TextColor(color).Grow(1).MinWidth(0)
+				ui.Row(c).Gap(9).Grow(3).Basis(0).MinWidth(0).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, icons.Get("server")).FontSize(14).TextColor(titleColor.Alpha(0.65))
+					ui.Text(c, h.Title()).FontWeight(500).SingleLine().TextColor(titleColor).Grow(1).MinWidth(0)
 				})
 				addr := h.Addr
 				if h.PortOr22() != 22 {
 					addr += ":" + strconv.Itoa(h.PortOr22())
 				}
-				quickColumns(c, color, "", addr, h.User)
+				quickColumns(c, metaColor, "", addr, h.User)
 			})
-		}).Grow(1).Padding(4).Children(func() {
+		}).Grow(1).Padding(6).Children(func() {
 			// Only a search lists nothing: with no hosts, the page is
 			// startEmpty.
 			if len(rows) == 0 {
-				widgets.Muted(c, locales.NoMatchingHosts()).Padding(12, 10)
+				widgets.Muted(c, locales.NoMatchingHosts()).Padding(14, 12)
 			}
 		})
 		if list.Submitted() && st.row >= 0 && st.row < len(rows) && rows[st.row].host != nil {
@@ -324,12 +335,19 @@ func (a *App) quickConnect(c *ui.Context, tab *Session, st *startState) {
 	}
 }
 
+// quickHeaderCols lays out the subtle column titles of the quick connect card.
+func quickHeaderCols(c *ui.Context, name, host, user string) {
+	ui.Text(c, name).FontSize(11.5).FontWeight(500).SingleLine().TextColor(theme.TextMuted).Grow(3).Basis(0).MinWidth(0)
+	ui.Text(c, host).FontSize(11.5).FontWeight(500).SingleLine().TextColor(theme.TextMuted).Grow(3).Basis(0).MinWidth(0)
+	ui.Text(c, user).FontSize(11.5).FontWeight(500).SingleLine().TextColor(theme.TextMuted).Grow(2).Basis(0).MinWidth(0)
+}
+
 // quickColumns lays out the columns of a quick connect row, past the
 // first for name == "": the name, the host and the user.
 func quickColumns(c *ui.Context, color ui.Color, name, host, user string) {
 	if name != "" {
 		ui.Text(c, name).SingleLine().TextColor(color).Grow(3).Basis(0).MinWidth(0)
 	}
-	ui.Text(c, host).SingleLine().TextColor(color).Grow(3).Basis(0).MinWidth(0)
+	ui.Text(c, host).FontFeatures("tnum").SingleLine().TextColor(color).Grow(3).Basis(0).MinWidth(0)
 	ui.Text(c, user).SingleLine().TextColor(color).Grow(2).Basis(0).MinWidth(0)
 }

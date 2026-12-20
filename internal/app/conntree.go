@@ -135,7 +135,7 @@ func (a *App) switchLeftPanel() {
 // options, then the connection manager and a new tab, or a new connection
 // on the Connections page.
 func (a *App) leftPanelHeader(c *ui.Context) {
-	ui.Row(c).Padding(6, 6, 6, 8).Gap(2).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Padding(10, 10, 6, 12).Gap(3).AlignItems(ui.Center).Children(func() {
 		page := a.left.page
 		if leftPageSwitch(c, &page, locales.SessionsTitle(a.sessionCount()), locales.ConnectionsPage()).Changed() {
 			a.setLeftPage(page)
@@ -164,30 +164,41 @@ func (a *App) leftPanelHeader(c *ui.Context) {
 // little narrower than the others, so that the page switch keeps its
 // labels beside three of them in a sidebar of the default width.
 func headerButton(c *ui.Context, icon, label string) ui.Element {
-	return widgets.IconButton(c, icon, label).Width(20)
+	return widgets.IconButton(c, icon, label).Width(22)
 }
 
-// leftPageSwitch is the switch between the pages, a segmented control
-// with the theme's look in small text, whose segments shrink, cutting
-// their labels short, in a sidebar too narrow for them and the buttons.
+// leftPageSwitch is the switch between the pages, a borderless macOS
+// segmented control with a subtle elevated pill for the active segment.
 func leftPageSwitch(c *ui.Context, page *int, labels ...string) ui.Element {
 	parts := ui.SegmentedBase(c, page, len(labels))
 	track := parts.Track.Label(locales.LeftPanelPages()).MinWidth(0).Shrink(1).
-		AlignItems(ui.Stretch).Padding(theme.Space(0.5)).Gap(theme.Space(0.5)).
-		Radius(theme.Radius).Background(theme.Surface).Border(1, theme.Border)
+		AlignItems(ui.Stretch).Padding(2).Gap(2).
+		Radius(7).Background(colors.card)
 	track.Children(func() {
 		for i, label := range labels {
-			s := parts.Segment(i).MinWidth(0).Shrink(1).Padding(theme.Space(1), theme.Space(2)).
-				Radius(max(theme.Radius-theme.Space(0.5), 0)).TextColor(theme.Text)
+			selected := i == *page
+			s := parts.Segment(i).MinWidth(0).Shrink(1).Padding(3, 8).
+				Radius(5.5)
 			switch {
-			case i == *page && theme.Dark:
-				s.Background(theme.SurfacePressed).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.12))
-			case i == *page:
-				s.Background(theme.Background).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.12))
+			case selected:
+				shadow := ui.RGBA(0, 0, 0, 0.10)
+				if theme.Dark {
+					shadow = ui.RGBA(0, 0, 0, 0.28)
+				}
+				s.Background(colors.segmentActive).TextColor(theme.Text).Shadow(0, 1, 2, 0, shadow)
 			case s.Hovered():
-				s.Background(theme.SurfaceHover)
+				s.Background(theme.Text.Alpha(0.045)).TextColor(theme.Text)
+			default:
+				s.TextColor(theme.TextMuted)
 			}
-			s.Children(func() { ui.Text(c, label).FontSize(12).SingleLine().MinWidth(0) })
+			s.Children(func() {
+				t := ui.Text(c, label).FontSize(11.5).SingleLine().MinWidth(0)
+				if selected {
+					t.FontWeight(600)
+				} else {
+					t.FontWeight(500)
+				}
+			})
 		}
 	})
 	return track
@@ -197,7 +208,7 @@ func leftPageSwitch(c *ui.Context, page *int, labels ...string) ui.Element {
 func (a *App) connectionPage(c *ui.Context) {
 	m := &a.connTree
 	var later []func() // what changes the tree, once it is built
-	ui.Column(c).Grow(1).MinHeight(0).Gap(4).Padding(0, 4, 4, 4).Children(func() {
+	ui.Column(c).Grow(1).MinHeight(0).Gap(6).Padding(2, 8, 8, 8).Children(func() {
 		search := ui.SearchField(c, &m.query).Placeholder(locales.SearchConnections()).Label(locales.SearchConnections()).
 			FillWidth().Margin(0, 2)
 		if a.left.focusSearch {
@@ -273,9 +284,11 @@ func (a *App) connTreeRow(c *ui.Context, m *managerState, it managerItem, r ui.O
 	if m.isChosen(it) {
 		color, muted = theme.AccentText, theme.AccentText.Alpha(0.75)
 	}
-	row := ui.Row(c).Grow(1).MinWidth(0).AlignSelf(ui.Stretch).Gap(5).AlignItems(ui.Center).Padding(4, 8, 4, 4).Radius(4)
+	row := ui.Row(c).Grow(1).MinWidth(0).AlignSelf(ui.Stretch).Gap(5).AlignItems(ui.Center).Padding(5, 8, 5, 4).Radius(6)
 	if it == m.over {
 		row.Background(theme.Accent.Alpha(0.14))
+	} else if !m.isChosen(it) && row.Hovered() {
+		row.Background(colors.cardHover)
 	}
 	drop(row, it, into)
 	// A list choosing one row does not choose it on a right-click: the

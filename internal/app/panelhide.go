@@ -82,11 +82,19 @@ func (a *App) panelTabRowAt(c *ui.Context, tabs []bottomTab, tab *int, collapsed
 	if a.drawing != nil {
 		scroll = &a.drawing.panelScroll
 	}
-	row := ui.Row(c).PaddingX(6).AlignItems(ui.Center).BorderColor(colors.line)
-	if collapsed && !onTop {
-		row.BorderWidth(1, 0, 0, 0)
-	} else {
-		row.BorderWidth(0, 0, 1, 0)
+	row := ui.Row(c).Padding(5, 10).Gap(4).AlignItems(ui.Center)
+	if a.drawing != nil {
+		if bar := c.TitleBar(); bar.Height > 0 {
+			row.MinHeight(bar.Height).Padding(5, max(bar.Right, 10), 5, bar.Left+10).DragWindow()
+		}
+	}
+	if collapsed {
+		row.BorderColor(colors.line)
+		if !onTop {
+			row.BorderWidth(1, 0, 0, 0)
+		} else {
+			row.BorderWidth(0, 0, 1, 0)
+		}
 	}
 	if underTerminal {
 		row.ContextMenu(a.bottomPanelMenu)
@@ -104,7 +112,7 @@ func (a *App) panelTabRowAt(c *ui.Context, tabs []bottomTab, tab *int, collapsed
 			if collapsed {
 				a.collapsedTabs(c, labels, tab)
 			} else {
-				ui.Tabs(c, tab, labels...)
+				a.panelTabs(c, labels, tab)
 			}
 		})
 		if underTerminal {
@@ -114,21 +122,51 @@ func (a *App) panelTabRowAt(c *ui.Context, tabs []bottomTab, tab *int, collapsed
 	})
 }
 
-// collapsedTabs are the tabs of the collapsed bottom panel: ui.Tabs's
-// look with none chosen, as no page shows, and a click on one, the tab
-// of *tab's included, which ui.Tabs would not report, opens the panel on
-// it.
+// panelTabs draws the bottom panel's tabs as sleek borderless macOS pills
+// rather than an underlined strip over a divider line.
+func (a *App) panelTabs(c *ui.Context, labels []string, tab *int) {
+	tabs := ui.TabsBase(c, tab, len(labels))
+	tabs.List.Gap(2).Children(func() {
+		for i, label := range labels {
+			selected := i == *tab
+			el := tabs.Tab(i).Padding(4, 10).Radius(6).FocusRing(false)
+			switch {
+			case selected:
+				el.Background(colors.tabActive).TextColor(theme.Text)
+			case el.Pressed():
+				el.Background(theme.Text.Alpha(0.09)).TextColor(theme.Text)
+			case el.Hovered():
+				el.Background(theme.Text.Alpha(0.045)).TextColor(theme.Text)
+			default:
+				el.TextColor(theme.TextMuted)
+			}
+			el.Children(func() {
+				t := ui.Text(c, label).FontSize(12.5).SingleLine()
+				if selected {
+					t.FontWeight(600)
+				} else {
+					t.FontWeight(500)
+				}
+			})
+		}
+	})
+}
+
+// collapsedTabs are the tabs of the collapsed bottom panel: pill geometry
+// with none chosen, as no page shows, and a click on one, the tab of
+// *tab's included, opens the panel on it.
 func (a *App) collapsedTabs(c *ui.Context, labels []string, tab *int) {
-	t := c.Theme()
 	chosen := *tab
 	tabs := ui.TabsBase(c, &chosen, len(labels))
-	tabs.List.Gap(t.Space(1)).Children(func() {
+	tabs.List.Gap(2).Children(func() {
 		for i, label := range labels {
-			el := tabs.Tab(i).Padding(t.Space(2), t.Space(3)).FocusRing(false).TextColor(t.TextMuted)
-			if el.Hovered() {
-				el.TextColor(t.Text)
+			el := tabs.Tab(i).Padding(4, 10).Radius(6).FocusRing(false).TextColor(theme.TextMuted)
+			if el.Pressed() {
+				el.Background(theme.Text.Alpha(0.09)).TextColor(theme.Text)
+			} else if el.Hovered() {
+				el.Background(theme.Text.Alpha(0.045)).TextColor(theme.Text)
 			}
-			el.Children(func() { ui.Text(c, label).SingleLine() })
+			el.Children(func() { ui.Text(c, label).FontSize(12.5).FontWeight(500).SingleLine() })
 			if el.Clicked() {
 				chosen = i
 			}

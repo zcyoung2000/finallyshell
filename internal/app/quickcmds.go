@@ -236,7 +236,7 @@ const quickGroupsWidth = 170
 func (a *App) quickGroups(c *ui.Context, store *config.QuickCommands) {
 	q := &a.quickUI
 	var act func()
-	ui.Column(c).Width(quickGroupsWidth).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(colors.line).Children(func() {
+	ui.Column(c).Width(quickGroupsWidth).Shrink(0).Background(colors.card).Children(func() {
 		ui.Scroll(c).Grow(1).MinHeight(0).Padding(6).Gap(2).Children(func() {
 			a.quickGroupRow(c, store, nil, &act)
 			for _, g := range store.Groups {

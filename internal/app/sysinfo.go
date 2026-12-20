@@ -110,7 +110,19 @@ func (a *App) sysInfoButton(c *ui.Context, s *Session) {
 		a.closeSysInfo()
 	}
 	enabled := s != nil && s.status == statusConnected
-	b := ui.Button(c, locales.SystemInfo()).FontSize(12).Padding(2, 10).AlignSelf(ui.Start).Disabled(!enabled)
+	b := ui.ButtonBase(c).Label(locales.SystemInfo()).AlignSelf(ui.Start).Disabled(!enabled).
+		Gap(5).Padding(4, 10).Radius(6).Background(colors.card)
+	if enabled {
+		if b.Pressed() {
+			b.Background(theme.SurfacePressed)
+		} else if b.Hovered() {
+			b.Background(colors.cardHover)
+		}
+	}
+	b.Children(func() {
+		ui.Icon(c, icons.Get("info")).FontSize(12.5).TextColor(theme.TextMuted)
+		ui.Text(c, locales.SystemInfo()).FontSize(12).FontWeight(500).SingleLine()
+	})
 	if b.Clicked() && enabled {
 		if p.open {
 			a.closeSysInfo()
@@ -126,11 +138,11 @@ func (a *App) sysInfoButton(c *ui.Context, s *Session) {
 
 func (a *App) sysInfoBody(c *ui.Context) {
 	p := &a.sysInfo
-	ui.Column(c).Width(400).Padding(8, 10, 10, 10).Gap(4).Children(func() {
-		ui.Row(c).Gap(6).Margin(0, 0, 4, 0).Children(func() {
-			ui.Text(c, locales.SystemInfo()).Bold().Grow(1)
+	ui.Column(c).Width(400).Padding(12, 14).Gap(6).Children(func() {
+		ui.Row(c).Gap(6).Margin(0, 0, 4, 0).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.SystemInfo()).FontSize(14).FontWeight(600).LetterSpacing(-0.2).Grow(1)
 			ready := !p.off && !p.loading && p.err == nil && p.s != nil && p.s.status == statusConnected
-			cp := ui.Button(c, "").FontSize(12).Padding(2, 8).Disabled(!ready).Children(func() {
+			cp := ui.Button(c, "").FontSize(12).Padding(3, 9).Disabled(!ready).Children(func() {
 				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, icons.Get("copy")).FontSize(12)
 					ui.Text(c, locales.Copy()).FontSize(12)

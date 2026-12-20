@@ -35,8 +35,10 @@ func editorSpec(editing bool) WindowSpec {
 	return WindowSpec{
 		Kind:  WindowEditor,
 		Title: title,
-		Width: 680, Height: 600,
-		MinWidth: 600, MinHeight: 440,
+		Width: 700, Height: 640,
+		MinWidth: 600, MinHeight: 460,
+		HasSidebar:     true,
+		CustomTitleBar: true,
 	}
 }
 
@@ -327,9 +329,8 @@ func (a *App) editorView(c *ui.Context) {
 		{ID: editorProxy, Title: locales.EditorPageProxy, View: func(c *ui.Context) { a.proxyPage(c, ed, errs, input) }},
 		{ID: editorTunnels, Title: locales.EditorPageTunnels, View: func(c *ui.Context) { a.tunnelsPage(c, ed) }},
 	}
-	ui.Column(c).Fill().Children(func() {
-		widgets.NavPages(c, &ed.nav, pages).Grow(1).MinHeight(0)
-		ui.Row(c).Gap(8).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
+	widgets.NavPagesWithFooter(c, &ed.nav, pages, func(c *ui.Context) {
+		ui.Row(c).Gap(8).Padding(10, 20).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(colors.line).Shrink(0).Children(func() {
 			if ed.saveErr != nil {
 				ui.Text(c, ed.saveErr()).TextColor(theme.Danger).Grow(1).MinWidth(0)
 			} else {

@@ -206,7 +206,7 @@ func (a *App) fileEditorSpec() WindowSpec {
 	return WindowSpec{
 		Kind: WindowFileEditor, Title: a.fileEditorTitle,
 		Width: 1000, Height: 700, MinWidth: 560, MinHeight: 360,
-		OwnKeys: true, TopLevel: true,
+		OwnKeys: true, TopLevel: true, CustomTitleBar: true,
 		CloseRequested: a.closeFileEditorRequested, Closed: a.fileEditorClosed,
 	}
 }

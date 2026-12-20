@@ -202,15 +202,37 @@ func fitPercent(pct, h float32, l splitLimits) float32 {
 func (a *App) mainWindow(c *ui.Context) {
 	a.mainW, a.mainH = c.Size()
 	a.widenRightColumn(c)
+	bar := c.TitleBar()
 	m := a.layoutNow(a.mainW, a.mainH)
-	withRight := func() { a.centerAndRight(c, &m) }
-	if !m.hasLT && !m.hasLB {
+	hasLeft := m.hasLT || m.hasLB
+	if hasLeft && bar.Height > 0 && a.mainH > bar.Height {
+		m.leftPct = fitPercent(a.monitorPct, a.mainH-bar.Height, m.leftLimits)
+	}
+	vibrant := useVibrancy(c)
+	if vibrant && (hasLeft || m.hasRT || m.hasRB) {
+		// Let the window's native macOS vibrancy material shine through the
+		// sidebar while keeping the main content canvas crisply opaque.
+		c.Root().Background(ui.Transparent)
+	}
+	withRight := func() { a.centerAndRight(c, &m, !hasLeft && bar.Height > 0) }
+	if !hasLeft {
 		withRight()
 		return
 	}
 	left := func() {
-		ui.Column(c).Fill().Background(colors.sidebar).Children(func() {
-			a.columnBlocks(c, m.leftTop, m.leftBottom, m.hasLT, m.hasLB, &a.monitorPct, m.leftPct, defaultMonitorPct, m.leftLimits, false)
+		col := ui.Column(c).Fill()
+		if !vibrant {
+			col.Background(colors.sidebar)
+		}
+		col.Children(func() {
+			if bar.Height > 0 {
+				// Unified macOS traffic-light drag region inside the top of
+				// the sidebar — no full-width titlebar strip or divider line.
+				ui.Row(c).Height(bar.Height).FillWidth().Shrink(0).DragWindow()
+			}
+			ui.Column(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
+				a.columnBlocks(c, m.leftTop, m.leftBottom, m.hasLT, m.hasLB, &a.monitorPct, m.leftPct, defaultMonitorPct, m.leftLimits, false)
+			})
 		})
 	}
 	w := m.leftW
@@ -223,14 +245,31 @@ func (a *App) mainWindow(c *ui.Context) {
 
 // centerAndRight is the terminal with the place under it, and the right
 // column beside it when it has a block.
-func (a *App) centerAndRight(c *ui.Context, m *mainLayout) {
-	center := func() { a.centerArea(c, m) }
+func (a *App) centerAndRight(c *ui.Context, m *mainLayout, needTopBar bool) {
+	center := func() {
+		if !needTopBar {
+			a.centerArea(c, m)
+			return
+		}
+		bar := c.TitleBar()
+		ui.Column(c).Fill().Background(theme.Background).Children(func() {
+			// When no left sidebar exists, keep clear of the macOS window
+			// controls with a minimal frameless drag strip.
+			ui.Row(c).Height(bar.Height).FillWidth().Shrink(0).Padding(0, bar.Right, 0, bar.Left).DragWindow()
+			ui.Column(c).Grow(1).MinHeight(0).FillWidth().Children(func() { a.centerArea(c, m) })
+		})
+	}
 	if !m.hasRT && !m.hasRB {
 		center()
 		return
 	}
 	right := func() {
-		ui.Column(c).Fill().Background(theme.Background).Children(func() {
+		col := ui.Column(c).Fill()
+		rightIsSidebar := (!m.hasRT || m.rightTop != blockPanel) && (!m.hasRB || m.rightBottom != blockPanel)
+		if !useVibrancy(c) || !rightIsSidebar {
+			col.Background(theme.Background)
+		}
+		col.Children(func() {
 			a.columnBlocks(c, m.rightTop, m.rightBottom, m.hasRT, m.hasRB, &a.rightMonitorPct, m.rightPct, defaultRightMonitorPct, m.rightLimits, true)
 		})
 	}
@@ -291,7 +330,10 @@ func (a *App) columnBlocks(c *ui.Context, top, bottom block, hasTop, hasBottom b
 			return
 		}
 		p := shown
-		split := ui.SplitVerticalPercent(c, &p, build(top), build(bottom)).SplitReset(reset).Fill()
+		// Keep a 1-DIP invisible gap inside stacked sidebar/column blocks so
+		// spacing separates them at rest while hover/drag reveals the resize
+		// handle, eliminating redundant horizontal divider lines.
+		split := ui.SplitVerticalPercent(c, &p, build(top), build(bottom)).SplitGap(1).SplitReset(reset).Fill()
 		a.splitMoved(c, split, &p, l)
 		if p != shown {
 			*pct = p
@@ -315,7 +357,11 @@ func (a *App) blockView(c *ui.Context, b block, right bool) {
 		a.monitorPanel(c)
 	case blockSessions:
 		if right {
-			ui.Column(c).Fill().Background(colors.sidebar).Children(func() { a.sessionPanel(c) })
+			col := ui.Column(c).Fill()
+			if !useVibrancy(c) {
+				col.Background(colors.sidebar)
+			}
+			col.Children(func() { a.sessionPanel(c) })
 			return
 		}
 		a.sessionPanel(c)

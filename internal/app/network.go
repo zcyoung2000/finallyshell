@@ -289,14 +289,14 @@ func (a *App) networkPanel(c *ui.Context) {
 			return
 		}
 		split := ui.SplitVerticalPercent(c, &a.network.listPct, func() { a.netList(c, s) }, func() { a.netTabs(c, s) }).
-			SplitReset(defaultNetListPct).Grow(1)
+			SplitGap(1).SplitReset(defaultNetListPct).Grow(1)
 		a.splitMoved(c, split, &a.network.listPct, netListLimits)
 	})
 }
 
 func (a *App) netToolbar(c *ui.Context, s *Session) {
 	ns := &s.net
-	ui.Row(c).Padding(4, 8).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
+	ui.Row(c).Padding(4, 10, 6, 10).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.SearchField(c, &ns.filter).Placeholder(locales.NetFilter()).Label(locales.NetFilter()).Width(320).Shrink(1).MinWidth(120)
 		switch {
 		case !execAllowed(s.Host):
@@ -477,23 +477,25 @@ func (a *App) netTabs(c *ui.Context, s *Session) {
 	ns.tab = min(max(ns.tab, 0), len(ns.tabs)-1)
 	closed := -1
 	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Background(colors.sidebar).BorderWidth(0, 0, 1, 0).BorderColor(colors.line).PaddingX(4).Shrink(0).Children(func() {
+		ui.Row(c).Background(colors.sidebar).Padding(4, 8).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
 			tabs := ui.TabsBase(c, &ns.tab, len(ns.tabs))
-			tabs.List.Grow(1).MinWidth(0).Clip().Children(func() {
+			tabs.List.Grow(1).MinWidth(0).Gap(2).Clip().Children(func() {
 				for i, t := range ns.tabs {
-					tab := tabs.Tab(i).Row().Gap(6).AlignItems(ui.Center).Padding(5, 6, 4, 10).
-						MinWidth(0).Shrink(1).Tooltip(t.label()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
 					selected := i == ns.tab
-					if selected {
-						tab.Background(theme.Background)
-					}
+					tab := tabs.Tab(i).Row().Gap(6).AlignItems(ui.Center).Padding(4, 6, 4, 10).Radius(6).
+						MinWidth(0).Shrink(1).Tooltip(t.label())
 					hovered := tab.Hovered()
+					switch {
+					case selected:
+						tab.Background(colors.tabActive)
+					case hovered:
+						tab.Background(theme.Text.Alpha(0.045))
+					}
 					tab.Children(func() {
+						name := ui.Text(c, t.label()).SingleLine().Shrink(1).MinWidth(0).FontSize(12)
 						if selected {
-							ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(2).Background(theme.Accent)
-						}
-						name := ui.Text(c, t.label()).SingleLine().Shrink(1).MinWidth(0).FontSize(12.5)
-						if !selected {
+							name.FontWeight(600)
+						} else {
 							name.TextColor(theme.TextMuted)
 						}
 						if procTabClose(c, hovered || selected) {

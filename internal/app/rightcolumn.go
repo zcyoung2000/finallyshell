@@ -86,9 +86,13 @@ func (a *App) setMonitorOnRight(right bool) {
 }
 
 // rightMonitor is the monitor in the right column, on the left column's
-// color, as it is there.
+// color (or native vibrancy), as it is there.
 func (a *App) rightMonitor(c *ui.Context) {
-	ui.Column(c).Fill().Background(colors.sidebar).Children(func() { a.monitorPanel(c) })
+	col := ui.Column(c).Fill()
+	if !useVibrancy(c) {
+		col.Background(colors.sidebar)
+	}
+	col.Children(func() { a.monitorPanel(c) })
 }
 
 // moveMonitorLabel is the monitor's context menu's item that moves it to

@@ -14,8 +14,10 @@ import (
 var optionsWindow = WindowSpec{
 	Kind:  WindowOptions,
 	Title: locales.Options,
-	Width: 760, Height: 600,
+	Width: 780, Height: 620,
 	MinWidth: 560, MinHeight: 400,
+	HasSidebar:     true,
+	CustomTitleBar: true,
 }
 
 // The pages of the options window.
@@ -130,9 +132,8 @@ func (a *App) optionsView(c *ui.Context) {
 			p.view(a, c)
 		}}
 	}
-	ui.Column(c).Fill().Children(func() {
-		widgets.NavPages(c, &a.optionsNav, pages).Grow(1).MinHeight(0)
-		ui.Row(c).Padding(10, 14).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
+	widgets.NavPagesWithFooter(c, &a.optionsNav, pages, func(c *ui.Context) {
+		ui.Row(c).Padding(10, 20).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(colors.line).Shrink(0).Children(func() {
 			if ui.PrimaryButton(c, locales.Done()).Clicked() {
 				a.closeWindow(WindowOptions)
 			}
