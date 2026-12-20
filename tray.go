@@ -82,8 +82,12 @@ func (p *platform) raise() {
 		p.showMain()
 		return
 	}
+	if !p.win.IsVisible() {
+		p.win.Show()
+	}
 	p.win.Restore()
 	p.win.Focus()
+	mygo.App.Focus()
 }
 
 func (p *platform) Confirm(q app.Confirmation) bool {

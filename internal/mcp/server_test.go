@@ -333,3 +333,68 @@ func TestSingleShotPipedStdioAndConfigSnippet(t *testing.T) {
 		t.Fatalf("StdioCommand(space) = %q", got)
 	}
 }
+
+func TestStdioBridgeAutoLaunchOnlyOnLiveMethods(t *testing.T) {
+	sockPath := DefaultSocketPath(t.TempDir())
+	fb := &fakeBackend{hosts: []HostInfo{{ID: "h1", Name: "auto-host", Addr: "10.1.2.3", Port: 22, User: "root", Auth: "key"}}}
+
+	var (
+		launchCalls int
+		sv          *Server
+	)
+	t.Cleanup(func() {
+		if sv != nil {
+			_ = sv.Close()
+		}
+	})
+
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		done <- RunStdioBridgeWithOptions(context.Background(), sockPath, "0.6.0-test", inR, outW, StdioOptions{
+			AutoLaunch: func(context.Context) error {
+				launchCalls++
+				var err error
+				sv, err = Start(sockPath, fb, nil)
+				return err
+			},
+		})
+		_ = outW.Close()
+	}()
+	br := bufio.NewReader(outR)
+
+	// initialize, ping, and tools/list must NOT trigger AutoLaunch.
+	_ = sendStdio(t, inW, br, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+	_ = sendStdio(t, inW, br, map[string]any{"jsonrpc": "2.0", "id": 2, "method": "ping"})
+	_ = sendStdio(t, inW, br, map[string]any{"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
+	if launchCalls != 0 {
+		t.Fatalf("AutoLaunch called %d times on metadata methods, want 0", launchCalls)
+	}
+
+	// tools/call triggers AutoLaunch once and transparently succeeds on the same request.
+	raw := sendStdio(t, inW, br, map[string]any{
+		"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+		"params": map[string]any{"name": "list_hosts", "arguments": map[string]any{}},
+	})
+	if launchCalls != 1 {
+		t.Fatalf("AutoLaunch calls = %d, want 1", launchCalls)
+	}
+	if !strings.Contains(raw, "auto-host") {
+		t.Fatalf("list_hosts after auto-launch = %s", raw)
+	}
+
+	// Subsequent tools/call reuses live connection without calling AutoLaunch again.
+	raw = sendStdio(t, inW, br, map[string]any{
+		"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+		"params": map[string]any{"name": "list_hosts", "arguments": map[string]any{}},
+	})
+	if launchCalls != 1 || !strings.Contains(raw, "auto-host") {
+		t.Fatalf("second call launchCalls=%d raw=%s", launchCalls, raw)
+	}
+
+	_ = inW.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}

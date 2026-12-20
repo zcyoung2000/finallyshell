@@ -4,14 +4,19 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
+	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 
 	"finallyshell/internal/app"
 	"finallyshell/internal/config"
@@ -453,22 +458,108 @@ func mainWindowOptions(workArea mygo.Rectangle) mygo.WindowOptions {
 	return opts
 }
 
+func appBundleFromExecutable(exe string) string {
+	if runtime.GOOS != "darwin" || exe == "" {
+		return ""
+	}
+	macosDir := filepath.Dir(exe)
+	if filepath.Base(macosDir) != "MacOS" {
+		return ""
+	}
+	contentsDir := filepath.Dir(macosDir)
+	if filepath.Base(contentsDir) != "Contents" {
+		return ""
+	}
+	bundle := filepath.Dir(contentsDir)
+	if strings.HasSuffix(strings.ToLower(bundle), ".app") {
+		return bundle
+	}
+	return ""
+}
+
+func dialMCPSocketReady(sockPath string) bool {
+	c, err := net.DialTimeout("unix", sockPath, 200*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = c.Close()
+	return true
+}
+
+// autoLaunchFinallyshell starts Finallyshell silently in the background when
+// an MCP tool call arrives while the app is not running (only if MCP is
+// enabled in settings) and waits for the local IPC socket to become ready.
+func autoLaunchFinallyshell(ctx context.Context, sockPath string) error {
+	if !config.LoadSettings().MCPEnabled {
+		return errors.New("MCP is disabled in Finallyshell. Please open Finallyshell and enable MCP in Options › MCP.")
+	}
+	if dialMCPSocketReady(sockPath) {
+		return nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("cannot locate Finallyshell executable: %w", err)
+	}
+	if resolved, rerr := filepath.EvalSymlinks(exe); rerr == nil && resolved != "" {
+		exe = resolved
+	}
+	if bundle := appBundleFromExecutable(exe); bundle != "" {
+		cmd := exec.CommandContext(ctx, "open", "-g", bundle, "--args", "--mcp-background")
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("failed to auto-launch Finallyshell: %w", err)
+		}
+	} else {
+		cmd := exec.Command(exe, "--mcp-background")
+		if err := cmd.Start(); err != nil {
+			return fmt.Errorf("failed to auto-launch Finallyshell: %w", err)
+		}
+		go func() { _ = cmd.Wait() }()
+	}
+
+	deadline := time.NewTimer(10 * time.Second)
+	defer deadline.Stop()
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if dialMCPSocketReady(sockPath) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-deadline.C:
+			return errors.New("timed out waiting for Finallyshell to start; please open Finallyshell manually")
+		case <-ticker.C:
+		}
+	}
+}
+
 func main() {
 	// Stdio MCP mode: runs headless without grabbing the single-instance lock
 	// or opening a GUI window, communicating with the running Finallyshell GUI
-	// over a private local Unix socket (no TCP port opened).
+	// over a private local Unix socket (no TCP port opened). If Finallyshell is
+	// not running yet and MCP is enabled in settings, the first live tool call
+	// silently auto-launches it in the background.
 	if len(os.Args) > 1 && os.Args[1] == "--mcp-stdio" {
 		sockPath := mcp.DefaultSocketPath(config.Dir())
+		opts := mcp.StdioOptions{
+			AutoLaunch: func(ctx context.Context) error {
+				return autoLaunchFinallyshell(ctx, sockPath)
+			},
+		}
 		if len(os.Args) > 2 && os.Args[2] != "" {
 			sockPath = os.Args[2]
+			opts.AutoLaunch = nil
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		if err := mcp.RunStdioBridge(ctx, sockPath, "0.6.0", os.Stdin, os.Stdout); err != nil {
+		if err := mcp.RunStdioBridgeWithOptions(ctx, sockPath, "0.6.0", os.Stdin, os.Stdout, opts); err != nil {
 			log.Fatal(err)
 		}
 		return
 	}
+
+	mcpBackground := slices.Contains(os.Args[1:], "--mcp-background")
 
 	// One instance at a time: launching the app again brings the running
 	// one's window back, from the tray too (raise), and two instances never
@@ -480,6 +571,9 @@ func main() {
 	}
 	app.CleanClipboardCopies()
 	settings := config.LoadSettings()
+	if mcpBackground && !settings.MCPEnabled {
+		return
+	}
 	if lang := settings.Language; lang != "" {
 		mygo.App.SetLocale(lang)
 	}
@@ -501,6 +595,9 @@ func main() {
 		opts := mainWindowOptions(workArea)
 		opts.Title = locales.AppTitle()
 		opts.Content = ui.View(a.View)
+		if mcpBackground {
+			opts.Hidden = true
+		}
 		plat.win = mygo.NewWindow(opts)
 		plat.focused = []app.WindowKind{app.WindowMain}
 		plat.win.OnFocus(func() { plat.focus(app.WindowMain) })
@@ -532,13 +629,21 @@ func main() {
 		// with unsaved changes when the main window hides. showMain does
 		// nothing when the window is not in the tray.
 		mygo.App.OnActivate(func(bool) { plat.showMain() })
-		mygo.App.OnSecondInstance(func([]string, string) { plat.raise() })
+		mygo.App.OnSecondInstance(func(args []string, _ string) {
+			if slices.Contains(args, "--mcp-background") {
+				return
+			}
+			plat.raise()
+		})
 		mygo.App.OnLocaleChanged(func(string) {
 			plat.retitle()
 			if runtime.GOOS == "darwin" {
 				setAppMenu() // its Check for Updates… in the new language
 			}
 		})
+		if mcpBackground {
+			plat.HideToTray()
+		}
 		a.StartMCP()
 		plat.watchUpdates()
 	})

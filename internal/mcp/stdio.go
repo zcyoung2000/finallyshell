@@ -15,19 +15,29 @@ import (
 
 const offlineMessage = "Finallyshell is not running or MCP is disabled. Please open Finallyshell and enable MCP in Options › MCP."
 
+// StdioOptions configures optional behavior for RunStdioBridgeWithOptions.
+type StdioOptions struct {
+	// AutoLaunch, when non-nil, is called lazily when a live backend method
+	// (such as tools/call) arrives while the local IPC socket is unreachable.
+	// It is never called for initialize, ping, tools/list, or notifications.
+	AutoLaunch func(ctx context.Context) error
+}
+
 // RunStdioBridge runs a newline-delimited JSON-RPC 2.0 MCP server on in/out
 // that forwards live requests over a private local Unix Domain Socket to a
 // running Finallyshell GUI instance.
-//
-// If Finallyshell is not running or MCP is currently disabled, initialize,
-// ping, and tools/list still succeed cleanly so MCP clients do not crash at
-// startup; tools/call returns an actionable message and automatically connects
-// once Finallyshell enables MCP.
 func RunStdioBridge(ctx context.Context, socketPath, version string, in io.Reader, out io.Writer) error {
+	return RunStdioBridgeWithOptions(ctx, socketPath, version, in, out, StdioOptions{})
+}
+
+// RunStdioBridgeWithOptions is like RunStdioBridge with extra options such as
+// lazy background auto-launch when Finallyshell is not running.
+func RunStdioBridgeWithOptions(ctx context.Context, socketPath, version string, in io.Reader, out io.Writer, opts StdioOptions) error {
 	b := &stdioBridge{
 		socketPath: socketPath,
 		version:    version,
 		out:        out,
+		autoLaunch: opts.AutoLaunch,
 		pending:    map[string]*pendingReq{},
 	}
 	b.cond = sync.NewCond(&b.mu)
@@ -58,7 +68,7 @@ func RunStdioBridge(ctx context.Context, socketPath, version string, in io.Reade
 		if line == "" {
 			continue
 		}
-		if err := b.handleLine(line); err != nil {
+		if err := b.handleLine(ctx, line); err != nil {
 			b.closeConn()
 			return err
 		}
@@ -91,6 +101,7 @@ type stdioBridge struct {
 	version    string
 	out        io.Writer
 	outMu      sync.Mutex
+	autoLaunch func(ctx context.Context) error
 
 	mu      sync.Mutex
 	cond    *sync.Cond
@@ -316,25 +327,71 @@ func (b *stdioBridge) untrackKeys(c net.Conn, keys []string) {
 	b.mu.Unlock()
 }
 
-func (b *stdioBridge) handleLine(line string) error {
+func (b *stdioBridge) trySendLive(line string) bool {
 	payload := append([]byte(line), '\n')
 	for attempt := 0; attempt < 2; attempt++ {
 		c, err := b.ensureConn()
 		if err != nil {
-			break
+			return false
 		}
 		keys := b.trackRequestIDs(c, line)
 		if _, werr := c.Write(payload); werr == nil {
 			b.confirmKeys(c, keys)
-			return nil
+			return true
 		}
 		b.untrackKeys(c, keys)
 		b.closeConn()
 	}
-	return b.handleOffline(line)
+	return false
 }
 
-func (b *stdioBridge) handleOffline(line string) error {
+func methodNeedsBackend(method string) bool {
+	switch method {
+	case "initialize", "notifications/initialized", "notifications/cancelled", "ping", "tools/list":
+		return false
+	default:
+		return true
+	}
+}
+
+func lineNeedsBackend(line string) bool {
+	if strings.HasPrefix(line, "[") {
+		var batch []rpcRequest
+		if err := json.Unmarshal([]byte(line), &batch); err != nil {
+			return false
+		}
+		for _, req := range batch {
+			if methodNeedsBackend(req.Method) {
+				return true
+			}
+		}
+		return false
+	}
+	var req rpcRequest
+	if err := json.Unmarshal([]byte(line), &req); err != nil {
+		return false
+	}
+	return methodNeedsBackend(req.Method)
+}
+
+func (b *stdioBridge) handleLine(ctx context.Context, line string) error {
+	if b.trySendLive(line) {
+		return nil
+	}
+	errMsg := offlineMessage
+	if b.autoLaunch != nil && lineNeedsBackend(line) {
+		if err := b.autoLaunch(ctx); err == nil {
+			if b.trySendLive(line) {
+				return nil
+			}
+		} else {
+			errMsg = err.Error()
+		}
+	}
+	return b.handleOffline(line, errMsg)
+}
+
+func (b *stdioBridge) handleOffline(line, errMsg string) error {
 	if strings.HasPrefix(line, "[") {
 		var batch []rpcRequest
 		if err := json.Unmarshal([]byte(line), &batch); err != nil {
@@ -345,7 +402,7 @@ func (b *stdioBridge) handleOffline(line string) error {
 		}
 		var resps []rpcResponse
 		for _, req := range batch {
-			if resp, ok := b.offlineDispatch(req); ok {
+			if resp, ok := b.offlineDispatch(req, errMsg); ok {
 				resps = append(resps, resp)
 			}
 		}
@@ -362,13 +419,16 @@ func (b *stdioBridge) handleOffline(line string) error {
 			Error:   &rpcError{Code: errCodeParse, Message: "invalid JSON: " + err.Error()},
 		})
 	}
-	if resp, ok := b.offlineDispatch(req); ok {
+	if resp, ok := b.offlineDispatch(req, errMsg); ok {
 		return b.writeJSONLine(resp)
 	}
 	return nil
 }
 
-func (b *stdioBridge) offlineDispatch(req rpcRequest) (rpcResponse, bool) {
+func (b *stdioBridge) offlineDispatch(req rpcRequest, errMsg string) (rpcResponse, bool) {
+	if errMsg == "" {
+		errMsg = offlineMessage
+	}
 	isNotification := normalizeID(req.ID) == ""
 	switch req.Method {
 	case "initialize":
@@ -398,7 +458,7 @@ func (b *stdioBridge) offlineDispatch(req rpcRequest) (rpcResponse, bool) {
 		return rpcResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
-			Result:  errorToolResult(offlineMessage),
+			Result:  errorToolResult(errMsg),
 		}, true
 	default:
 		if isNotification {
@@ -407,7 +467,7 @@ func (b *stdioBridge) offlineDispatch(req rpcRequest) (rpcResponse, bool) {
 		return rpcResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
-			Error:   &rpcError{Code: errCodeInternal, Message: fmt.Sprintf("%s (method %s)", offlineMessage, req.Method)},
+			Error:   &rpcError{Code: errCodeInternal, Message: fmt.Sprintf("%s (method %s)", errMsg, req.Method)},
 		}, true
 	}
 }

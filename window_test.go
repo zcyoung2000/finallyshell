@@ -165,3 +165,17 @@ func TestPlatformNilWindowSafe(t *testing.T) {
 	p.Redraw()
 	p.Post(func() {})
 }
+
+func TestAppBundleFromExecutable(t *testing.T) {
+	got := appBundleFromExecutable("/Applications/Finallyshell.app/Contents/MacOS/Finallyshell")
+	if runtime.GOOS == "darwin" {
+		if got != "/Applications/Finallyshell.app" {
+			t.Fatalf("appBundleFromExecutable = %q, want /Applications/Finallyshell.app", got)
+		}
+		if other := appBundleFromExecutable("/usr/local/bin/finallyshell"); other != "" {
+			t.Fatalf("non-bundle path returned %q", other)
+		}
+	} else if got != "" {
+		t.Fatalf("non-darwin returned %q", got)
+	}
+}
