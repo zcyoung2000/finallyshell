@@ -11525,3 +11525,355 @@ func ConnectSelectedBody() string { return In(i18n.Locale()).ConnectSelectedBody
 func (msgs Messages) ConnectSelectedBody() string {
 	return Catalog.Format(msgs.locale, "connectSelectedBody", nil)
 }
+
+// OptionsMCP says "MCP"
+// in the language the app shows.
+func OptionsMCP() string { return In(i18n.Locale()).OptionsMCP() }
+
+// OptionsMCP says "MCP"
+// in the language of msgs.
+func (msgs Messages) OptionsMCP() string {
+	return Catalog.Format(msgs.locale, "optionsMCP", nil)
+}
+
+// McpServerHeading says "Local MCP (stdio)"
+// in the language the app shows.
+func McpServerHeading() string { return In(i18n.Locale()).McpServerHeading() }
+
+// McpServerHeading says "Local MCP (stdio)"
+// in the language of msgs.
+func (msgs Messages) McpServerHeading() string {
+	return Catalog.Format(msgs.locale, "mcpServerHeading", nil)
+}
+
+// McpEnable says "Enable local MCP access (stdio only)"
+// in the language the app shows.
+func McpEnable() string { return In(i18n.Locale()).McpEnable() }
+
+// McpEnable says "Enable local MCP access (stdio only)"
+// in the language of msgs.
+func (msgs Messages) McpEnable() string {
+	return Catalog.Format(msgs.locale, "mcpEnable", nil)
+}
+
+// McpEnableNote says "Exposes saved SSH servers, command execution, and SFTP reads to local AI agents via --mcp-stdio over a private per-us…"
+// in the language the app shows.
+func McpEnableNote() string { return In(i18n.Locale()).McpEnableNote() }
+
+// McpEnableNote says "Exposes saved SSH servers, command execution, and SFTP reads to local AI agents via --mcp-stdio over a private per-us…"
+// in the language of msgs.
+func (msgs Messages) McpEnableNote() string {
+	return Catalog.Format(msgs.locale, "mcpEnableNote", nil)
+}
+
+// McpStatusReady says "Ready · Local stdio IPC (no open port)"
+// in the language the app shows.
+func McpStatusReady() string { return In(i18n.Locale()).McpStatusReady() }
+
+// McpStatusReady says "Ready · Local stdio IPC (no open port)"
+// in the language of msgs.
+func (msgs Messages) McpStatusReady() string {
+	return Catalog.Format(msgs.locale, "mcpStatusReady", nil)
+}
+
+// McpStatusStopped says "Disabled"
+// in the language the app shows.
+func McpStatusStopped() string { return In(i18n.Locale()).McpStatusStopped() }
+
+// McpStatusStopped says "Disabled"
+// in the language of msgs.
+func (msgs Messages) McpStatusStopped() string {
+	return Catalog.Format(msgs.locale, "mcpStatusStopped", nil)
+}
+
+// McpStatusError says "Failed to start: {error}"
+// in the language the app shows.
+func McpStatusError(error string) string { return In(i18n.Locale()).McpStatusError(error) }
+
+// McpStatusError says "Failed to start: {error}"
+// in the language of msgs.
+func (msgs Messages) McpStatusError(error string) string {
+	return Catalog.Format(msgs.locale, "mcpStatusError", map[string]any{"error": error})
+}
+
+// McpCopyCmd says "Copy Command"
+// in the language the app shows.
+func McpCopyCmd() string { return In(i18n.Locale()).McpCopyCmd() }
+
+// McpCopyCmd says "Copy Command"
+// in the language of msgs.
+func (msgs Messages) McpCopyCmd() string {
+	return Catalog.Format(msgs.locale, "mcpCopyCmd", nil)
+}
+
+// McpCopyConfig says "Copy MCP Config"
+// in the language the app shows.
+func McpCopyConfig() string { return In(i18n.Locale()).McpCopyConfig() }
+
+// McpCopyConfig says "Copy MCP Config"
+// in the language of msgs.
+func (msgs Messages) McpCopyConfig() string {
+	return Catalog.Format(msgs.locale, "mcpCopyConfig", nil)
+}
+
+// McpCopied says "Copied"
+// in the language the app shows.
+func McpCopied() string { return In(i18n.Locale()).McpCopied() }
+
+// McpCopied says "Copied"
+// in the language of msgs.
+func (msgs Messages) McpCopied() string {
+	return Catalog.Format(msgs.locale, "mcpCopied", nil)
+}
+
+// McpHostsHeading says "Accessible Hosts"
+// in the language the app shows.
+func McpHostsHeading() string { return In(i18n.Locale()).McpHostsHeading() }
+
+// McpHostsHeading says "Accessible Hosts"
+// in the language of msgs.
+func (msgs Messages) McpHostsHeading() string {
+	return Catalog.Format(msgs.locale, "mcpHostsHeading", nil)
+}
+
+// McpHostsAll says "All saved hosts"
+// in the language the app shows.
+func McpHostsAll() string { return In(i18n.Locale()).McpHostsAll() }
+
+// McpHostsAll says "All saved hosts"
+// in the language of msgs.
+func (msgs Messages) McpHostsAll() string {
+	return Catalog.Format(msgs.locale, "mcpHostsAll", nil)
+}
+
+// McpHostsSelected says "Only selected hosts"
+// in the language the app shows.
+func McpHostsSelected() string { return In(i18n.Locale()).McpHostsSelected() }
+
+// McpHostsSelected says "Only selected hosts"
+// in the language of msgs.
+func (msgs Messages) McpHostsSelected() string {
+	return Catalog.Format(msgs.locale, "mcpHostsSelected", nil)
+}
+
+// McpHostsNone says "No saved hosts yet."
+// in the language the app shows.
+func McpHostsNone() string { return In(i18n.Locale()).McpHostsNone() }
+
+// McpHostsNone says "No saved hosts yet."
+// in the language of msgs.
+func (msgs Messages) McpHostsNone() string {
+	return Catalog.Format(msgs.locale, "mcpHostsNone", nil)
+}
+
+// McpHostsCount says "{selected} of {total} selected"
+// in the language the app shows.
+func McpHostsCount(selected int, total int) string {
+	return In(i18n.Locale()).McpHostsCount(selected, total)
+}
+
+// McpHostsCount says "{selected} of {total} selected"
+// in the language of msgs.
+func (msgs Messages) McpHostsCount(selected int, total int) string {
+	return Catalog.Format(msgs.locale, "mcpHostsCount", map[string]any{"selected": selected, "total": total})
+}
+
+// McpSelectAll says "Select all"
+// in the language the app shows.
+func McpSelectAll() string { return In(i18n.Locale()).McpSelectAll() }
+
+// McpSelectAll says "Select all"
+// in the language of msgs.
+func (msgs Messages) McpSelectAll() string {
+	return Catalog.Format(msgs.locale, "mcpSelectAll", nil)
+}
+
+// McpSelectNone says "Clear all"
+// in the language the app shows.
+func McpSelectNone() string { return In(i18n.Locale()).McpSelectNone() }
+
+// McpSelectNone says "Clear all"
+// in the language of msgs.
+func (msgs Messages) McpSelectNone() string {
+	return Catalog.Format(msgs.locale, "mcpSelectNone", nil)
+}
+
+// McpDangerHeading says "High-Risk Command Protection"
+// in the language the app shows.
+func McpDangerHeading() string { return In(i18n.Locale()).McpDangerHeading() }
+
+// McpDangerHeading says "High-Risk Command Protection"
+// in the language of msgs.
+func (msgs Messages) McpDangerHeading() string {
+	return Catalog.Format(msgs.locale, "mcpDangerHeading", nil)
+}
+
+// McpDangerNote says "Everyday commands run automatically. Built-in high-risk commands (such as rm -rf, mkfs, dd to /dev, shutdown/reboot, …"
+// in the language the app shows.
+func McpDangerNote() string { return In(i18n.Locale()).McpDangerNote() }
+
+// McpDangerNote says "Everyday commands run automatically. Built-in high-risk commands (such as rm -rf, mkfs, dd to /dev, shutdown/reboot, …"
+// in the language of msgs.
+func (msgs Messages) McpDangerNote() string {
+	return Catalog.Format(msgs.locale, "mcpDangerNote", nil)
+}
+
+// McpAuditHeading says "Recent Activity"
+// in the language the app shows.
+func McpAuditHeading() string { return In(i18n.Locale()).McpAuditHeading() }
+
+// McpAuditHeading says "Recent Activity"
+// in the language of msgs.
+func (msgs Messages) McpAuditHeading() string {
+	return Catalog.Format(msgs.locale, "mcpAuditHeading", nil)
+}
+
+// McpAuditEmpty says "No MCP tool calls yet."
+// in the language the app shows.
+func McpAuditEmpty() string { return In(i18n.Locale()).McpAuditEmpty() }
+
+// McpAuditEmpty says "No MCP tool calls yet."
+// in the language of msgs.
+func (msgs Messages) McpAuditEmpty() string {
+	return Catalog.Format(msgs.locale, "mcpAuditEmpty", nil)
+}
+
+// McpAuditStopAll says "Stop Running ({count})"
+// in the language the app shows.
+func McpAuditStopAll(count int) string { return In(i18n.Locale()).McpAuditStopAll(count) }
+
+// McpAuditStopAll says "Stop Running ({count})"
+// in the language of msgs.
+func (msgs Messages) McpAuditStopAll(count int) string {
+	return Catalog.Format(msgs.locale, "mcpAuditStopAll", map[string]any{"count": count})
+}
+
+// McpAuditDisconnectPool says "Close Idle ({count})"
+// in the language the app shows.
+func McpAuditDisconnectPool(count int) string { return In(i18n.Locale()).McpAuditDisconnectPool(count) }
+
+// McpAuditDisconnectPool says "Close Idle ({count})"
+// in the language of msgs.
+func (msgs Messages) McpAuditDisconnectPool(count int) string {
+	return Catalog.Format(msgs.locale, "mcpAuditDisconnectPool", map[string]any{"count": count})
+}
+
+// McpAuditClear says "Clear"
+// in the language the app shows.
+func McpAuditClear() string { return In(i18n.Locale()).McpAuditClear() }
+
+// McpAuditClear says "Clear"
+// in the language of msgs.
+func (msgs Messages) McpAuditClear() string {
+	return Catalog.Format(msgs.locale, "mcpAuditClear", nil)
+}
+
+// McpStatusTagRunning says "Running"
+// in the language the app shows.
+func McpStatusTagRunning() string { return In(i18n.Locale()).McpStatusTagRunning() }
+
+// McpStatusTagRunning says "Running"
+// in the language of msgs.
+func (msgs Messages) McpStatusTagRunning() string {
+	return Catalog.Format(msgs.locale, "mcpStatusTagRunning", nil)
+}
+
+// McpStatusTagOk says "OK"
+// in the language the app shows.
+func McpStatusTagOk() string { return In(i18n.Locale()).McpStatusTagOk() }
+
+// McpStatusTagOk says "OK"
+// in the language of msgs.
+func (msgs Messages) McpStatusTagOk() string {
+	return Catalog.Format(msgs.locale, "mcpStatusTagOk", nil)
+}
+
+// McpStatusTagDenied says "Denied"
+// in the language the app shows.
+func McpStatusTagDenied() string { return In(i18n.Locale()).McpStatusTagDenied() }
+
+// McpStatusTagDenied says "Denied"
+// in the language of msgs.
+func (msgs Messages) McpStatusTagDenied() string {
+	return Catalog.Format(msgs.locale, "mcpStatusTagDenied", nil)
+}
+
+// McpStatusTagError says "Error"
+// in the language the app shows.
+func McpStatusTagError() string { return In(i18n.Locale()).McpStatusTagError() }
+
+// McpStatusTagError says "Error"
+// in the language of msgs.
+func (msgs Messages) McpStatusTagError() string {
+	return Catalog.Format(msgs.locale, "mcpStatusTagError", nil)
+}
+
+// McpApproveTitle says "Confirm High-Risk MCP Command"
+// in the language the app shows.
+func McpApproveTitle() string { return In(i18n.Locale()).McpApproveTitle() }
+
+// McpApproveTitle says "Confirm High-Risk MCP Command"
+// in the language of msgs.
+func (msgs Messages) McpApproveTitle() string {
+	return Catalog.Format(msgs.locale, "mcpApproveTitle", nil)
+}
+
+// McpApproveBody says "A local MCP agent requested to run a high-risk command on your server. Review carefully before allowing."
+// in the language the app shows.
+func McpApproveBody() string { return In(i18n.Locale()).McpApproveBody() }
+
+// McpApproveBody says "A local MCP agent requested to run a high-risk command on your server. Review carefully before allowing."
+// in the language of msgs.
+func (msgs Messages) McpApproveBody() string {
+	return Catalog.Format(msgs.locale, "mcpApproveBody", nil)
+}
+
+// McpApproveHost says "Server"
+// in the language the app shows.
+func McpApproveHost() string { return In(i18n.Locale()).McpApproveHost() }
+
+// McpApproveHost says "Server"
+// in the language of msgs.
+func (msgs Messages) McpApproveHost() string {
+	return Catalog.Format(msgs.locale, "mcpApproveHost", nil)
+}
+
+// McpApproveRisk says "Risk"
+// in the language the app shows.
+func McpApproveRisk() string { return In(i18n.Locale()).McpApproveRisk() }
+
+// McpApproveRisk says "Risk"
+// in the language of msgs.
+func (msgs Messages) McpApproveRisk() string {
+	return Catalog.Format(msgs.locale, "mcpApproveRisk", nil)
+}
+
+// McpApproveCwd says "Directory"
+// in the language the app shows.
+func McpApproveCwd() string { return In(i18n.Locale()).McpApproveCwd() }
+
+// McpApproveCwd says "Directory"
+// in the language of msgs.
+func (msgs Messages) McpApproveCwd() string {
+	return Catalog.Format(msgs.locale, "mcpApproveCwd", nil)
+}
+
+// McpApproveDeny says "Deny"
+// in the language the app shows.
+func McpApproveDeny() string { return In(i18n.Locale()).McpApproveDeny() }
+
+// McpApproveDeny says "Deny"
+// in the language of msgs.
+func (msgs Messages) McpApproveDeny() string {
+	return Catalog.Format(msgs.locale, "mcpApproveDeny", nil)
+}
+
+// McpApproveAllow says "Allow Execution"
+// in the language the app shows.
+func McpApproveAllow() string { return In(i18n.Locale()).McpApproveAllow() }
+
+// McpApproveAllow says "Allow Execution"
+// in the language of msgs.
+func (msgs Messages) McpApproveAllow() string {
+	return Catalog.Format(msgs.locale, "mcpApproveAllow", nil)
+}

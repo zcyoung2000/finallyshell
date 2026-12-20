@@ -305,6 +305,30 @@ type Settings struct {
 	// GeoOnline looks up online (ip-api.com) the addresses ip2region
 	// leaves without a city or ISP, while locations are shown.
 	GeoOnline bool `json:"geoOnline,omitempty"`
+
+	// The MCP page of the options: local-only stdio Model Context Protocol
+	// server (over a private local IPC socket) exposing saved hosts, SSH
+	// command execution, and SFTP reads to AI agents.
+	MCPEnabled      bool   `json:"mcpEnabled,omitempty"`
+	MCPHostMode     string `json:"mcpHostMode,omitempty"`
+	MCPAllowedHosts Names  `json:"mcpAllowedHosts,omitempty"`
+}
+
+// MCP host scope modes.
+const (
+	MCPHostsAll      = ""
+	MCPHostsSelected = "selected"
+)
+
+// MCPHostAllowed reports whether the host with id is exposed to MCP clients.
+func (s Settings) MCPHostAllowed(id string) bool {
+	if id == "" {
+		return false
+	}
+	if s.MCPHostMode == MCPHostsSelected {
+		return s.MCPAllowedHosts.Has(id)
+	}
+	return true
 }
 
 // LeftPanelConnections is Settings.LeftPanelPage showing the

@@ -1907,5 +1907,64 @@
   "errAgentRefused": "The server refused every key in the SSH agent",
   "errAgentSign": "The SSH agent did not sign the login (denied, or it failed): {error}",
   "connectSelected": "Connect Selected",
-  "connectSelectedBody": "Open a session to each selected connection?"
+  "connectSelectedBody": "Open a session to each selected connection?",
+  "optionsMCP": "MCP",
+  "mcpServerHeading": "Local MCP (stdio)",
+  "mcpEnable": "Enable local MCP access (stdio only)",
+  "mcpEnableNote": "Exposes saved SSH servers, command execution, and SFTP reads to local AI agents via --mcp-stdio over a private per-user local socket (no network port opened; credentials never leave Finallyshell).",
+  "mcpStatusReady": "Ready · Local stdio IPC (no open port)",
+  "mcpStatusStopped": "Disabled",
+  "mcpStatusError": "Failed to start: {error}",
+  "mcpCopyCmd": "Copy Command",
+  "mcpCopyConfig": "Copy MCP Config",
+  "mcpCopied": "Copied",
+  "mcpHostsHeading": "Accessible Hosts",
+  "mcpHostsAll": "All saved hosts",
+  "mcpHostsSelected": "Only selected hosts",
+  "mcpHostsNone": "No saved hosts yet.",
+  "mcpHostsCount": "{selected} of {total} selected",
+  "@mcpHostsCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpSelectAll": "Select all",
+  "mcpSelectNone": "Clear all",
+  "mcpDangerHeading": "High-Risk Command Protection",
+  "mcpDangerNote": "Everyday commands run automatically. Built-in high-risk commands (such as rm -rf, mkfs, dd to /dev, shutdown/reboot, chmod -R, systemctl stop, docker prune, kubectl delete, DROP/TRUNCATE, or curl | sh) always pause and ask for your confirmation first.",
+  "mcpAuditHeading": "Recent Activity",
+  "mcpAuditEmpty": "No MCP tool calls yet.",
+  "mcpAuditStopAll": "Stop Running ({count})",
+  "@mcpAuditStopAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpAuditDisconnectPool": "Close Idle ({count})",
+  "@mcpAuditDisconnectPool": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpAuditClear": "Clear",
+  "mcpStatusTagRunning": "Running",
+  "mcpStatusTagOk": "OK",
+  "mcpStatusTagDenied": "Denied",
+  "mcpStatusTagError": "Error",
+  "mcpApproveTitle": "Confirm High-Risk MCP Command",
+  "mcpApproveBody": "A local MCP agent requested to run a high-risk command on your server. Review carefully before allowing.",
+  "mcpApproveHost": "Server",
+  "mcpApproveRisk": "Risk",
+  "mcpApproveCwd": "Directory",
+  "mcpApproveDeny": "Deny",
+  "mcpApproveAllow": "Allow Execution"
 }

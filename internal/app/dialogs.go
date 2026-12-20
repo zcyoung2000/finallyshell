@@ -22,6 +22,8 @@ func (a *App) dialogs(c *ui.Context) {
 		}
 	}
 	a.panelDialogs(c)
+	// High-risk MCP command approval and host-key prompts (mcp.go).
+	a.mcpDialogs(c)
 	// The Connections page's names and questions (conntree.go).
 	a.managerPromptView(c, &a.connTree)
 	a.managerQuestionView(c, &a.connTree)

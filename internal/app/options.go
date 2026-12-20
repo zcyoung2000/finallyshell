@@ -37,6 +37,7 @@ const (
 	pageFileMenus  = "files/menus"
 	pageNetwork    = "network"
 	pageSync       = "sync"
+	pageMCP        = "mcp"
 )
 
 // optionPage is a page of the options window.
@@ -113,6 +114,10 @@ var optionPages = []optionPage{
 	{
 		id: pageSync, title: locales.OptionsSync,
 		view: (*App).syncPage,
+	},
+	{
+		id: pageMCP, title: locales.OptionsMCP,
+		view: (*App).mcpPage,
 	},
 }
 

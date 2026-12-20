@@ -57,6 +57,14 @@ type Server struct {
 	shells      []*shell    // the shells opened, in order, under mu
 	silent      atomic.Bool // keepalives go unanswered
 	hangExec    atomic.Bool // exec requests are accepted and never run
+	execHandler func(cmd string, stdout, stderr io.Writer) int
+}
+
+// SetExecHandler installs a handler for SSH exec requests (under mu).
+func (s *Server) SetExecHandler(fn func(cmd string, stdout, stderr io.Writer) int) {
+	s.mu.Lock()
+	s.execHandler = fn
+	s.mu.Unlock()
 }
 
 // Start starts a server, which stops as the test ends, with every
@@ -373,6 +381,21 @@ func (s *Server) session(nc ssh.NewChannel, closed func()) {
 					start(func() { s.serveSFTP(ch) })
 				}
 			case "exec":
+				s.mu.Lock()
+				handler := s.execHandler
+				s.mu.Unlock()
+				if handler != nil && !started {
+					var req struct{ Command string }
+					_ = ssh.Unmarshal(r.Payload, &req)
+					r.Reply(true, nil)
+					started = true
+					go func(cmd string) {
+						code := handler(cmd, ch, ch.Stderr())
+						_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{uint32(code)}))
+						_ = ch.Close()
+					}(req.Command)
+					break
+				}
 				hang := s.hangExec.Load() && !started
 				r.Reply(hang, nil)
 				started = started || hang

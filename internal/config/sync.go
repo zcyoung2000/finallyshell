@@ -122,6 +122,10 @@ var (
 		// The left panel's page and the folders open in its tree are
 		// where this device's window was left, as the pane sizes.
 		"leftPanelPage", "connectionTreeExpanded",
+		// Local MCP exposure and host scope stay on this device:
+		// enabling MCP on one machine must not silently open it
+		// on other synced machines.
+		"mcpEnabled", "mcpHostMode", "mcpAllowedHosts",
 	}
 )
 

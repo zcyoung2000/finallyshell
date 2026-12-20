@@ -3,15 +3,19 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 
 	"finallyshell/internal/app"
 	"finallyshell/internal/config"
+	"finallyshell/internal/mcp"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo"
@@ -444,6 +448,22 @@ func mainWindowOptions(workArea mygo.Rectangle) mygo.WindowOptions {
 }
 
 func main() {
+	// Stdio MCP mode: runs headless without grabbing the single-instance lock
+	// or opening a GUI window, communicating with the running Finallyshell GUI
+	// over a private local Unix socket (no TCP port opened).
+	if len(os.Args) > 1 && os.Args[1] == "--mcp-stdio" {
+		sockPath := mcp.DefaultSocketPath(config.Dir())
+		if len(os.Args) > 2 && os.Args[2] != "" {
+			sockPath = os.Args[2]
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := mcp.RunStdioBridge(ctx, sockPath, "0.6.0", os.Stdin, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	// One instance at a time: launching the app again brings the running
 	// one's window back, from the tray too (raise), and two instances never
 	// write hosts.json and settings.json over each other. This runs before
@@ -468,6 +488,7 @@ func main() {
 		plat := &platform{windows: map[app.WindowKind]*childWindow{}}
 		a := app.New(plat)
 		a.NewTab() // it starts on the start page
+		a.StartMCP()
 		var workArea mygo.Rectangle
 		if runtime.GOOS == "windows" {
 			workArea = mygo.Screen.PrimaryDisplay().WorkArea

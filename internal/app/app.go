@@ -337,6 +337,9 @@ type App struct {
 
 	// The Commands tab's quick commands (quickcmds.go).
 	quickUI quickState
+
+	// The local MCP server, background SSH pool, and approval dialogs (mcp.go).
+	mcp mcpState
 }
 
 // New makes the app's state, with the hosts and settings saved on disk.
@@ -571,6 +574,7 @@ func (a *App) closeRow(s *Session) {
 // closes the secondary windows and the other main windows, and saves the
 // pane sizes the user changed and the command editor's text.
 func (a *App) CloseAll() {
+	a.stopMCP()
 	a.fe.discard = true // the editor's changes go with the app
 	a.closeWindows()
 	a.closeMainWindows()
