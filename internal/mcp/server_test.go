@@ -398,3 +398,25 @@ func TestStdioBridgeAutoLaunchOnlyOnLiveMethods(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestStdioBridgeExitsOnCancelWhileStdinBlocks(t *testing.T) {
+	inR, inW := io.Pipe()
+	defer inW.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+
+	done := make(chan error, 1)
+	go func() {
+		done <- RunStdioBridge(ctx, DefaultSocketPath(t.TempDir()), "0.6.0-test", inR, io.Discard)
+	}()
+
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("unexpected error on cancel: %v", err)
+		}
+	case <-time.After(1 * time.Second):
+		t.Fatal("RunStdioBridge hung after ctx cancel while stdin blocked")
+	}
+}

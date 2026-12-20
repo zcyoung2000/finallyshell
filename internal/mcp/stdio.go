@@ -57,23 +57,52 @@ func RunStdioBridgeWithOptions(ctx context.Context, socketPath, version string, 
 		}
 	}()
 
-	scanner := bufio.NewScanner(in)
-	scanner.Buffer(make([]byte, 64*1024), MaxRequestBytes)
+	// Read lines from in on a helper goroutine so ctx cancellation (e.g. SIGTERM)
+	// unblocks RunStdioBridgeWithOptions immediately even while in.Read blocks.
+	type scanItem struct {
+		line string
+		err  error
+		eof  bool
+	}
+	incoming := make(chan scanItem, 1)
+	go func() {
+		scanner := bufio.NewScanner(in)
+		scanner.Buffer(make([]byte, 64*1024), MaxRequestBytes)
+		for scanner.Scan() {
+			select {
+			case incoming <- scanItem{line: strings.TrimSpace(scanner.Text())}:
+			case <-ctx.Done():
+				return
+			}
+		}
+		select {
+		case incoming <- scanItem{err: scanner.Err(), eof: true}:
+		case <-ctx.Done():
+		}
+	}()
 
-	for scanner.Scan() {
-		if ctx.Err() != nil {
-			break
-		}
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
-			continue
-		}
-		if err := b.handleLine(ctx, line); err != nil {
+	var scanErr error
+	for {
+		select {
+		case <-ctx.Done():
 			b.closeConn()
-			return err
+			return nil
+		case item := <-incoming:
+			if item.eof {
+				scanErr = item.err
+				goto waitPending
+			}
+			if item.line == "" {
+				continue
+			}
+			if err := b.handleLine(ctx, item.line); err != nil {
+				b.closeConn()
+				return err
+			}
 		}
 	}
 
+waitPending:
 	// Clean EOF on stdin: wait for any already-dispatched replies (e.g. single-shot
 	// piped input) before closing the socket, unless ctx was canceled.
 	b.mu.Lock()
@@ -83,8 +112,8 @@ func RunStdioBridgeWithOptions(ctx context.Context, socketPath, version string, 
 	b.mu.Unlock()
 
 	b.closeConn()
-	if err := scanner.Err(); err != nil && ctx.Err() == nil {
-		return err
+	if scanErr != nil && ctx.Err() == nil {
+		return scanErr
 	}
 	return nil
 }
