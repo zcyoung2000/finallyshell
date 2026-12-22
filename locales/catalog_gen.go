@@ -11556,11 +11556,11 @@ func (msgs Messages) McpEnable() string {
 	return Catalog.Format(msgs.locale, "mcpEnable", nil)
 }
 
-// McpEnableNote says "Exposes saved SSH servers, command execution, and SFTP reads to local AI agents via --mcp-stdio over a private per-us…"
+// McpEnableNote says "Exposes saved SSH host management, command execution, and SFTP reads to local AI agents via --mcp-stdio over a privat…"
 // in the language the app shows.
 func McpEnableNote() string { return In(i18n.Locale()).McpEnableNote() }
 
-// McpEnableNote says "Exposes saved SSH servers, command execution, and SFTP reads to local AI agents via --mcp-stdio over a private per-us…"
+// McpEnableNote says "Exposes saved SSH host management, command execution, and SFTP reads to local AI agents via --mcp-stdio over a privat…"
 // in the language of msgs.
 func (msgs Messages) McpEnableNote() string {
 	return Catalog.Format(msgs.locale, "mcpEnableNote", nil)
@@ -11708,11 +11708,11 @@ func (msgs Messages) McpDangerHeading() string {
 	return Catalog.Format(msgs.locale, "mcpDangerHeading", nil)
 }
 
-// McpDangerNote says "Everyday commands run automatically. Built-in high-risk commands (such as rm -rf, mkfs, dd to /dev, shutdown/reboot, …"
+// McpDangerNote says "Everyday commands and reversible operations run automatically. Built-in high-risk commands (such as rm -rf, mkfs, dd …"
 // in the language the app shows.
 func McpDangerNote() string { return In(i18n.Locale()).McpDangerNote() }
 
-// McpDangerNote says "Everyday commands run automatically. Built-in high-risk commands (such as rm -rf, mkfs, dd to /dev, shutdown/reboot, …"
+// McpDangerNote says "Everyday commands and reversible operations run automatically. Built-in high-risk commands (such as rm -rf, mkfs, dd …"
 // in the language of msgs.
 func (msgs Messages) McpDangerNote() string {
 	return Catalog.Format(msgs.locale, "mcpDangerNote", nil)
@@ -11876,4 +11876,34 @@ func McpApproveAllow() string { return In(i18n.Locale()).McpApproveAllow() }
 // in the language of msgs.
 func (msgs Messages) McpApproveAllow() string {
 	return Catalog.Format(msgs.locale, "mcpApproveAllow", nil)
+}
+
+// McpApproveDeleteTitle says "Confirm Permanent Host Deletion"
+// in the language the app shows.
+func McpApproveDeleteTitle() string { return In(i18n.Locale()).McpApproveDeleteTitle() }
+
+// McpApproveDeleteTitle says "Confirm Permanent Host Deletion"
+// in the language of msgs.
+func (msgs Messages) McpApproveDeleteTitle() string {
+	return Catalog.Format(msgs.locale, "mcpApproveDeleteTitle", nil)
+}
+
+// McpApproveDeleteBody says "A local MCP agent requested to permanently delete a saved SSH host and its stored credentials. This cannot be undone."
+// in the language the app shows.
+func McpApproveDeleteBody() string { return In(i18n.Locale()).McpApproveDeleteBody() }
+
+// McpApproveDeleteBody says "A local MCP agent requested to permanently delete a saved SSH host and its stored credentials. This cannot be undone."
+// in the language of msgs.
+func (msgs Messages) McpApproveDeleteBody() string {
+	return Catalog.Format(msgs.locale, "mcpApproveDeleteBody", nil)
+}
+
+// McpApproveDeleteAllow says "Delete Permanently"
+// in the language the app shows.
+func McpApproveDeleteAllow() string { return In(i18n.Locale()).McpApproveDeleteAllow() }
+
+// McpApproveDeleteAllow says "Delete Permanently"
+// in the language of msgs.
+func (msgs Messages) McpApproveDeleteAllow() string {
+	return Catalog.Format(msgs.locale, "mcpApproveDeleteAllow", nil)
 }

@@ -18,20 +18,26 @@ import (
 type fakeBackend struct {
 	mu           sync.Mutex
 	hosts        []HostInfo
+	folders      []FolderInfo
+	keys         []KeyInfo
 	sessions     []SessionInfo
 	approveReply bool
 	approveHook  func(ctx context.Context, req ApprovalRequest) (bool, error)
 	approvals    []ApprovalRequest
 	execCalls    []string
+	deleteCalls  []string
 }
 
 func (f *fakeBackend) ServerVersion() string { return "0.6.0-test" }
 
-func (f *fakeBackend) ListHosts(_ context.Context, query, folder string) ([]HostInfo, error) {
+func (f *fakeBackend) ListHosts(_ context.Context, query, folder string, includeDeleted bool) ([]HostInfo, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []HostInfo
 	for _, h := range f.hosts {
+		if h.Deleted && !includeDeleted {
+			continue
+		}
 		if query != "" && !strings.Contains(strings.ToLower(h.Name+h.Addr), strings.ToLower(query)) {
 			continue
 		}
@@ -41,6 +47,99 @@ func (f *fakeBackend) ListHosts(_ context.Context, query, folder string) ([]Host
 		out = append(out, h)
 	}
 	return out, nil
+}
+
+func (f *fakeBackend) GetHost(_ context.Context, ref string, includeDeleted bool) (HostDetail, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, h := range f.hosts {
+		if h.Deleted && !includeDeleted {
+			continue
+		}
+		if h.ID == ref || h.Name == ref {
+			return HostDetail{HostInfo: h, RememberPassword: true, Monitor: true}, nil
+		}
+	}
+	return HostDetail{}, context.DeadlineExceeded
+}
+
+func (f *fakeBackend) CreateHost(_ context.Context, req CreateHostRequest) (HostDetail, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	port := req.Port
+	if port == 0 {
+		port = 22
+	}
+	name := req.Name
+	if name == "" {
+		name = req.Addr
+	}
+	auth := req.Auth
+	if auth == "" {
+		auth = "password"
+	}
+	h := HostInfo{ID: "h-new", Name: name, Addr: req.Addr, Port: port, User: req.User, Auth: auth, Notes: req.Notes, Folder: req.Folder}
+	f.hosts = append(f.hosts, h)
+	return HostDetail{HostInfo: h, RememberPassword: true, Monitor: true}, nil
+}
+
+func (f *fakeBackend) UpdateHost(_ context.Context, req UpdateHostRequest) (HostDetail, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, h := range f.hosts {
+		if h.ID == req.Host || h.Name == req.Host {
+			if req.Name != nil {
+				h.Name = *req.Name
+			}
+			if req.Notes != nil {
+				h.Notes = *req.Notes
+			}
+			f.hosts[i] = h
+			return HostDetail{HostInfo: h, RememberPassword: true, Monitor: true}, nil
+		}
+	}
+	return HostDetail{}, context.DeadlineExceeded
+}
+
+func (f *fakeBackend) DeleteHost(_ context.Context, ref string, permanent bool) (DeleteHostResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.deleteCalls = append(f.deleteCalls, ref)
+	for i, h := range f.hosts {
+		if h.ID == ref || h.Name == ref {
+			if permanent {
+				f.hosts = append(f.hosts[:i], f.hosts[i+1:]...)
+			} else {
+				f.hosts[i].Deleted = true
+			}
+			return DeleteHostResult{HostID: h.ID, Name: h.Name, Target: h.User + "@" + h.Addr, Permanent: permanent, Deleted: true, Restorable: !permanent}, nil
+		}
+	}
+	return DeleteHostResult{}, context.DeadlineExceeded
+}
+
+func (f *fakeBackend) RestoreHost(_ context.Context, ref string) (HostDetail, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, h := range f.hosts {
+		if h.Deleted && (h.ID == ref || h.Name == ref) {
+			f.hosts[i].Deleted = false
+			return HostDetail{HostInfo: f.hosts[i], RememberPassword: true, Monitor: true}, nil
+		}
+	}
+	return HostDetail{}, context.DeadlineExceeded
+}
+
+func (f *fakeBackend) ListFolders(_ context.Context, _ string) ([]FolderInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.folders, nil
+}
+
+func (f *fakeBackend) ListKeys(_ context.Context, _ string) ([]KeyInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.keys, nil
 }
 
 func (f *fakeBackend) ListSessions(_ context.Context) ([]SessionInfo, error) {
@@ -156,9 +255,12 @@ func TestServerLocalSocketAndStdioBridge(t *testing.T) {
 	}
 	_, _ = io.WriteString(inW, `{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n")
 
-	// 2. tools/list returns all 5 Phase-1 tools.
+	// 2. tools/list returns all SSH/SFTP and host CRUD tools.
 	raw = sendStdio(t, inW, br, map[string]any{"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-	for _, want := range []string{"list_hosts", "list_sessions", "ssh_exec", "sftp_list", "sftp_read"} {
+	for _, want := range []string{
+		"list_hosts", "get_host", "create_host", "update_host", "delete_host", "restore_host",
+		"list_folders", "list_keys", "list_sessions", "ssh_exec", "sftp_list", "sftp_read",
+	} {
 		if !strings.Contains(raw, `"`+want+`"`) {
 			t.Errorf("tools/list missing %q: %s", want, raw)
 		}
@@ -418,5 +520,144 @@ func TestStdioBridgeExitsOnCancelWhileStdinBlocks(t *testing.T) {
 		}
 	case <-time.After(1 * time.Second):
 		t.Fatal("RunStdioBridge hung after ctx cancel while stdin blocked")
+	}
+}
+
+func TestServerHostCRUDApprovalAndAuditSanitization(t *testing.T) {
+	sockPath := DefaultSocketPath(t.TempDir())
+	fb := &fakeBackend{
+		hosts: []HostInfo{
+			{ID: "h1", Name: "web-1", Addr: "10.0.0.1", Port: 22, User: "root", Auth: "password"},
+		},
+		folders: []FolderInfo{
+			{ID: "f1", Name: "Prod", Path: "Prod", HostCount: 1},
+		},
+		keys: []KeyInfo{
+			{ID: "k1", Name: "deploy", Type: "ED25519", Bits: 256, Fingerprint: "SHA256:abc"},
+		},
+	}
+	audit := NewAuditLog(nil)
+	sv, err := Start(sockPath, fb, audit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sv.Close()
+
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	bridgeDone := make(chan error, 1)
+	go func() {
+		bridgeDone <- RunStdioBridge(context.Background(), sockPath, "0.6.0-test", inR, outW)
+		_ = outW.Close()
+	}()
+	br := bufio.NewReader(outR)
+
+	// create_host with secret password must NOT leak password into response or audit log.
+	const secretPW = "super-secret-create-pw-999"
+	raw := sendStdio(t, inW, br, map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{
+			"name": "create_host",
+			"arguments": map[string]any{
+				"name":     "db-1",
+				"addr":     "10.0.0.9",
+				"user":     "postgres",
+				"password": secretPW,
+			},
+		},
+	})
+	if strings.Contains(raw, `"isError":true`) || !strings.Contains(raw, "db-1") {
+		t.Fatalf("create_host = %s", raw)
+	}
+	if strings.Contains(raw, secretPW) {
+		t.Fatalf("create_host leaked password in response: %s", raw)
+	}
+
+	// update_host with secret password must NOT leak password into audit log.
+	const updatedPW = "super-secret-update-pw-888"
+	raw = sendStdio(t, inW, br, map[string]any{
+		"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+		"params": map[string]any{
+			"name": "update_host",
+			"arguments": map[string]any{
+				"host":     "h-new",
+				"notes":    "primary db",
+				"password": updatedPW,
+			},
+		},
+	})
+	if strings.Contains(raw, `"isError":true`) || !strings.Contains(raw, "primary db") {
+		t.Fatalf("update_host = %s", raw)
+	}
+	for _, e := range audit.Entries() {
+		if strings.Contains(e.Detail, secretPW) || strings.Contains(e.Detail, updatedPW) {
+			t.Fatalf("audit entry leaked secret: %+v", e)
+		}
+	}
+
+	// list_folders and list_keys return metadata cleanly.
+	raw = sendStdio(t, inW, br, map[string]any{
+		"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+		"params": map[string]any{"name": "list_folders", "arguments": map[string]any{}},
+	})
+	if strings.Contains(raw, `"isError":true`) || !strings.Contains(raw, "Prod") {
+		t.Fatalf("list_folders = %s", raw)
+	}
+	raw = sendStdio(t, inW, br, map[string]any{
+		"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+		"params": map[string]any{"name": "list_keys", "arguments": map[string]any{}},
+	})
+	if strings.Contains(raw, `"isError":true`) || !strings.Contains(raw, "SHA256:abc") {
+		t.Fatalf("list_keys = %s", raw)
+	}
+
+	// Soft delete_host runs without approval, then restore_host brings it back.
+	raw = sendStdio(t, inW, br, map[string]any{
+		"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+		"params": map[string]any{"name": "delete_host", "arguments": map[string]any{"host": "h-new"}},
+	})
+	if strings.Contains(raw, `"isError":true`) || len(fb.approvals) != 0 {
+		t.Fatalf("soft delete_host = %s approvals=%d", raw, len(fb.approvals))
+	}
+	raw = sendStdio(t, inW, br, map[string]any{
+		"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+		"params": map[string]any{"name": "restore_host", "arguments": map[string]any{"host": "h-new"}},
+	})
+	if strings.Contains(raw, `"isError":true`) || !strings.Contains(raw, "db-1") {
+		t.Fatalf("restore_host = %s", raw)
+	}
+
+	// Permanent delete_host denied -> blocked, does not call DeleteHost.
+	fb.approveReply = false
+	raw = sendStdio(t, inW, br, map[string]any{
+		"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+		"params": map[string]any{"name": "delete_host", "arguments": map[string]any{"host": "h-new", "permanent": true}},
+	})
+	if !strings.Contains(raw, `"isError":true`) || !strings.Contains(raw, "rejected by user") {
+		t.Fatalf("denied permanent delete = %s", raw)
+	}
+	if len(fb.approvals) != 1 || fb.approvals[0].Match.Rule != DangerRuleDeleteHostPermanent {
+		t.Fatalf("approvals = %+v", fb.approvals)
+	}
+	if len(fb.deleteCalls) != 1 {
+		t.Fatalf("DeleteHost should not have been called on deny: %v", fb.deleteCalls)
+	}
+
+	// Permanent delete_host approved -> calls DeleteHost with resolved ID.
+	fb.approveReply = true
+	raw = sendStdio(t, inW, br, map[string]any{
+		"jsonrpc": "2.0", "id": 8, "method": "tools/call",
+		"params": map[string]any{"name": "delete_host", "arguments": map[string]any{"host": "db-1", "permanent": true}},
+	})
+	if strings.Contains(raw, `"isError":true`) || !strings.Contains(raw, `\"permanent\": true`) {
+		t.Fatalf("approved permanent delete = %s", raw)
+	}
+	if len(fb.deleteCalls) != 2 || fb.deleteCalls[1] != "h-new" {
+		t.Fatalf("DeleteHost calls = %v, want second call with resolved ID h-new", fb.deleteCalls)
+	}
+
+	_ = inW.Close()
+	if err := <-bridgeDone; err != nil {
+		t.Fatal(err)
 	}
 }

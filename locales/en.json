@@ -1911,7 +1911,7 @@
   "optionsMCP": "MCP",
   "mcpServerHeading": "Local MCP (stdio)",
   "mcpEnable": "Enable local MCP access (stdio only)",
-  "mcpEnableNote": "Exposes saved SSH servers, command execution, and SFTP reads to local AI agents via --mcp-stdio over a private per-user local socket (no network port opened; credentials never leave Finallyshell).",
+  "mcpEnableNote": "Exposes saved SSH host management, command execution, and SFTP reads to local AI agents via --mcp-stdio over a private per-user local socket (no network port opened; credentials are never returned to agents).",
   "mcpStatusReady": "Ready · Local stdio IPC (no open port)",
   "mcpStatusStopped": "Disabled",
   "mcpStatusError": "Failed to start: {error}",
@@ -1936,7 +1936,7 @@
   "mcpSelectAll": "Select all",
   "mcpSelectNone": "Clear all",
   "mcpDangerHeading": "High-Risk Command Protection",
-  "mcpDangerNote": "Everyday commands run automatically. Built-in high-risk commands (such as rm -rf, mkfs, dd to /dev, shutdown/reboot, chmod -R, systemctl stop, docker prune, kubectl delete, DROP/TRUNCATE, or curl | sh) always pause and ask for your confirmation first.",
+  "mcpDangerNote": "Everyday commands and reversible operations run automatically. Built-in high-risk commands (such as rm -rf, mkfs, dd to /dev, shutdown/reboot, chmod -R, systemctl stop, docker prune, kubectl delete, DROP/TRUNCATE, or curl | sh) and permanent host deletions always pause and ask for your confirmation first.",
   "mcpAuditHeading": "Recent Activity",
   "mcpAuditEmpty": "No MCP tool calls yet.",
   "mcpAuditStopAll": "Stop Running ({count})",
@@ -1966,5 +1966,8 @@
   "mcpApproveRisk": "Risk",
   "mcpApproveCwd": "Directory",
   "mcpApproveDeny": "Deny",
-  "mcpApproveAllow": "Allow Execution"
+  "mcpApproveAllow": "Allow Execution",
+  "mcpApproveDeleteTitle": "Confirm Permanent Host Deletion",
+  "mcpApproveDeleteBody": "A local MCP agent requested to permanently delete a saved SSH host and its stored credentials. This cannot be undone.",
+  "mcpApproveDeleteAllow": "Delete Permanently"
 }

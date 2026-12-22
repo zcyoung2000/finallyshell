@@ -311,7 +311,7 @@ func (a *App) hostInfoOf(h *config.Host) mcp.HostInfo {
 	if !h.MonitorEnabled() {
 		execPolicy = "no_monitor"
 	}
-	return mcp.HostInfo{
+	info := mcp.HostInfo{
 		ID:         h.ID,
 		Name:       h.Title(),
 		Folder:     a.folderPathLabel(h.Folder),
@@ -324,21 +324,29 @@ func (a *App) hostInfoOf(h *config.Host) mcp.HostInfo {
 		HasJump:    hasJump,
 		HasProxy:   hasProxy,
 		ExecPolicy: execPolicy,
+		Deleted:    h.Deleted(),
 	}
+	if h.Deleted() {
+		info.DeletedAt = h.DeletedAt.UTC().Format(time.RFC3339)
+	}
+	return info
 }
 
 // --- mcp.Backend implementation ---
 
 func (b mcpBackend) ServerVersion() string { return "0.6.0" }
 
-func (b mcpBackend) ListHosts(ctx context.Context, query, folder string) ([]mcp.HostInfo, error) {
+func (b mcpBackend) ListHosts(ctx context.Context, query, folder string, includeDeleted bool) ([]mcp.HostInfo, error) {
 	q := strings.ToLower(strings.TrimSpace(query))
 	fq := strings.ToLower(strings.TrimSpace(folder))
 	var out []mcp.HostInfo
 	err := b.a.callUI(ctx, func() {
-		live := b.a.hosts.Live()
-		out = make([]mcp.HostInfo, 0, len(live))
-		for _, h := range live {
+		candidates := b.a.hosts.Live()
+		if includeDeleted {
+			candidates = append(candidates, b.a.hosts.Deleted()...)
+		}
+		out = make([]mcp.HostInfo, 0, len(candidates))
+		for _, h := range candidates {
 			if !b.a.settings.MCPHostAllowed(h.ID) {
 				continue
 			}
@@ -802,12 +810,20 @@ func (a *App) mcpDialogs(c *ui.Context) {
 
 func (a *App) mcpApprovalView(c *ui.Context, ap *mcpApproval) {
 	req := ap.req
+	title := locales.McpApproveTitle()
+	body := locales.McpApproveBody()
+	allowLabel := locales.McpApproveAllow()
+	if req.Match.Rule == mcp.DangerRuleDeleteHostPermanent {
+		title = locales.McpApproveDeleteTitle()
+		body = locales.McpApproveDeleteBody()
+		allowLabel = locales.McpApproveDeleteAllow()
+	}
 	ui.Column(c).Width(500).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, icons.Get("triangle-alert")).FontSize(18).TextColor(theme.Warning).Shrink(0)
-			ui.Text(c, locales.McpApproveTitle()).FontSize(16).FontWeight(600).LetterSpacing(-0.25).Grow(1)
+			ui.Text(c, title).FontSize(16).FontWeight(600).LetterSpacing(-0.25).Grow(1)
 		})
-		widgets.Muted(c, locales.McpApproveBody())
+		widgets.Muted(c, body)
 		ui.Column(c).Gap(6).Padding(10, 12).Radius(8).Background(colors.note).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				widgets.Muted(c, locales.McpApproveHost()).FontSize(12).Width(68).Shrink(0)
@@ -832,14 +848,14 @@ func (a *App) mcpApprovalView(c *ui.Context, ap *mcpApproval) {
 				a.resolveMCPApproval(ap, false)
 			}
 			allowBtn := ui.ButtonBase(c).Padding(theme.Space(1.5), theme.Space(3.5)).Radius(theme.Radius).
-				Background(theme.Danger).TextColor(theme.AccentText).Label(locales.McpApproveAllow())
+				Background(theme.Danger).TextColor(theme.AccentText).Label(allowLabel)
 			if allowBtn.Pressed() {
 				allowBtn.Background(theme.Danger.Alpha(0.82))
 			} else if allowBtn.Hovered() {
 				allowBtn.Background(theme.Danger.Alpha(0.90))
 			}
 			allowBtn.Children(func() {
-				ui.Text(c, locales.McpApproveAllow()).FontWeight(600).SingleLine()
+				ui.Text(c, allowLabel).FontWeight(600).SingleLine()
 			})
 			if allowBtn.Clicked() {
 				a.resolveMCPApproval(ap, true)

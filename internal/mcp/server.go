@@ -51,6 +51,8 @@ type HostInfo struct {
 	HasJump    bool   `json:"has_jump,omitempty"`
 	HasProxy   bool   `json:"has_proxy,omitempty"`
 	ExecPolicy string `json:"exec_policy"`
+	Deleted    bool   `json:"deleted,omitempty"`
+	DeletedAt  string `json:"deleted_at,omitempty"`
 }
 
 // SessionInfo describes an open tab in Finallyshell for list_sessions.
@@ -78,7 +80,14 @@ type ApprovalRequest struct {
 // connections, SFTP clients, and UI confirmation dialogs.
 type Backend interface {
 	ServerVersion() string
-	ListHosts(ctx context.Context, query, folder string) ([]HostInfo, error)
+	ListHosts(ctx context.Context, query, folder string, includeDeleted bool) ([]HostInfo, error)
+	GetHost(ctx context.Context, hostRef string, includeDeleted bool) (HostDetail, error)
+	CreateHost(ctx context.Context, req CreateHostRequest) (HostDetail, error)
+	UpdateHost(ctx context.Context, req UpdateHostRequest) (HostDetail, error)
+	DeleteHost(ctx context.Context, hostRef string, permanent bool) (DeleteHostResult, error)
+	RestoreHost(ctx context.Context, hostRef string) (HostDetail, error)
+	ListFolders(ctx context.Context, query string) ([]FolderInfo, error)
+	ListKeys(ctx context.Context, query string) ([]KeyInfo, error)
 	ListSessions(ctx context.Context) ([]SessionInfo, error)
 	ResolveHost(ctx context.Context, hostRef string) (HostInfo, error)
 	ApproveDangerous(ctx context.Context, req ApprovalRequest) (bool, error)
@@ -384,7 +393,7 @@ func initializeResult(version string, params json.RawMessage) map[string]any {
 			"name":    "finallyshell",
 			"version": version,
 		},
-		"instructions": "Finallyshell local SSH/SFTP MCP server. Call list_hosts first to discover available servers, then use ssh_exec, sftp_list, or sftp_read with the host id or name. High-risk commands require interactive approval inside Finallyshell.",
+		"instructions": "Finallyshell local SSH/SFTP MCP server. Use list_hosts, get_host, list_folders, and list_keys to inspect saved servers and metadata; create_host, update_host, delete_host, and restore_host to manage saved SSH hosts (credentials are write-only and never returned); and ssh_exec, sftp_list, or sftp_read to operate on allowed servers. High-risk SSH commands and permanent host deletion require interactive approval inside Finallyshell.",
 	}
 }
 
@@ -507,8 +516,9 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 	switch name {
 	case "list_hosts":
 		var args struct {
-			Query  string `json:"query"`
-			Folder string `json:"folder"`
+			Query          string `json:"query"`
+			Folder         string `json:"folder"`
+			IncludeDeleted bool   `json:"include_deleted"`
 		}
 		if err := json.Unmarshal(rawArgs, &args); err != nil {
 			return errorToolResult("invalid arguments: " + err.Error()), nil
@@ -520,8 +530,14 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 			}
 			detail += "folder:" + args.Folder
 		}
+		if args.IncludeDeleted {
+			if detail != "" {
+				detail += " · "
+			}
+			detail += "include_deleted"
+		}
 		id := s.audit.Start(name, "", detail, false, cancel)
-		hosts, err := s.backend.ListHosts(callCtx, args.Query, args.Folder)
+		hosts, err := s.backend.ListHosts(callCtx, args.Query, args.Folder, args.IncludeDeleted)
 		if err != nil {
 			s.audit.Finish(id, AuditError, "", 0, false, err.Error())
 			return errorToolResult(err.Error()), nil
@@ -533,6 +549,191 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 		return jsonToolResult(map[string]any{
 			"count": len(hosts),
 			"hosts": hosts,
+		}), nil
+
+	case "get_host":
+		var args struct {
+			Host           string `json:"host"`
+			IncludeDeleted bool   `json:"include_deleted"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errorToolResult("invalid arguments: " + err.Error()), nil
+		}
+		args.Host = strings.TrimSpace(args.Host)
+		if args.Host == "" {
+			return errorToolResult("host is required"), nil
+		}
+		id := s.audit.Start(name, args.Host, "", false, cancel)
+		detail, err := s.backend.GetHost(callCtx, args.Host, args.IncludeDeleted)
+		if err != nil {
+			s.audit.Finish(id, AuditError, args.Host, 0, false, err.Error())
+			return errorToolResult(err.Error()), nil
+		}
+		s.audit.Finish(id, AuditOK, detail.Name, 0, false, "")
+		return jsonToolResult(detail), nil
+
+	case "create_host":
+		var args CreateHostRequest
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errorToolResult("invalid arguments: " + err.Error()), nil
+		}
+		if strings.TrimSpace(args.Addr) == "" || strings.TrimSpace(args.User) == "" {
+			return errorToolResult("addr and user are required"), nil
+		}
+		auditDetail := sanitizeCreateAuditDetail(args)
+		id := s.audit.Start(name, strings.TrimSpace(args.Name), auditDetail, false, cancel)
+		created, err := s.backend.CreateHost(callCtx, args)
+		if err != nil {
+			s.audit.Finish(id, AuditError, strings.TrimSpace(args.Name), 0, false, err.Error())
+			return errorToolResult(err.Error()), nil
+		}
+		s.audit.Finish(id, AuditOK, created.Name, 0, false, "")
+		return jsonToolResult(created), nil
+
+	case "update_host":
+		var args UpdateHostRequest
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errorToolResult("invalid arguments: " + err.Error()), nil
+		}
+		args.Host = strings.TrimSpace(args.Host)
+		if args.Host == "" {
+			return errorToolResult("host is required"), nil
+		}
+		id := s.audit.Start(name, args.Host, sanitizeUpdateAuditDetail(args), false, cancel)
+		updated, err := s.backend.UpdateHost(callCtx, args)
+		if err != nil {
+			s.audit.Finish(id, AuditError, args.Host, 0, false, err.Error())
+			return errorToolResult(err.Error()), nil
+		}
+		s.audit.Finish(id, AuditOK, updated.Name, 0, false, "")
+		return jsonToolResult(updated), nil
+
+	case "delete_host":
+		var args struct {
+			Host      string `json:"host"`
+			Permanent bool   `json:"permanent"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errorToolResult("invalid arguments: " + err.Error()), nil
+		}
+		args.Host = strings.TrimSpace(args.Host)
+		if args.Host == "" {
+			return errorToolResult("host is required"), nil
+		}
+		auditDetail := "soft delete"
+		if args.Permanent {
+			auditDetail = "permanent delete"
+		}
+		id := s.audit.Start(name, args.Host, auditDetail, args.Permanent, cancel)
+		targetRef := args.Host
+		if args.Permanent {
+			hostDetail, err := s.backend.GetHost(callCtx, args.Host, true)
+			if err != nil {
+				s.audit.Finish(id, AuditError, args.Host, 0, false, err.Error())
+				return errorToolResult(err.Error()), nil
+			}
+			target := fmt.Sprintf("%s@%s:%d", hostDetail.User, hostDetail.Addr, hostDetail.Port)
+			reason := "Permanently delete saved host and its stored credentials (cannot be undone)"
+			if len(hostDetail.JumpDependents) > 0 {
+				reason += "; used as jump host by: " + strings.Join(hostDetail.JumpDependents, ", ")
+			}
+			summary := fmt.Sprintf("delete_host --permanent %s (%s · %s)", hostDetail.ID, hostDetail.Name, target)
+			if hostDetail.Folder != "" {
+				summary += "\nfolder: " + hostDetail.Folder
+			}
+			if len(hostDetail.JumpDependents) > 0 {
+				summary += "\njump_dependents: " + strings.Join(hostDetail.JumpDependents, ", ")
+			}
+			approved, err := s.backend.ApproveDangerous(callCtx, ApprovalRequest{
+				HostID:   hostDetail.ID,
+				HostName: hostDetail.Name,
+				Target:   target,
+				Command:  summary,
+				Match: DangerMatch{
+					Rule:   DangerRuleDeleteHostPermanent,
+					Reason: reason,
+				},
+			})
+			if err != nil {
+				s.audit.Finish(id, AuditDenied, hostDetail.Name, 0, false, err.Error())
+				return errorToolResult("permanent host deletion approval failed: " + err.Error()), nil
+			}
+			if !approved {
+				s.audit.Finish(id, AuditDenied, hostDetail.Name, 0, false, "rejected by user")
+				return errorToolResult("permanent host deletion rejected by user"), nil
+			}
+			targetRef = hostDetail.ID
+		}
+		res, err := s.backend.DeleteHost(callCtx, targetRef, args.Permanent)
+		if err != nil {
+			s.audit.Finish(id, AuditError, args.Host, 0, false, err.Error())
+			return errorToolResult(err.Error()), nil
+		}
+		s.audit.Finish(id, AuditOK, res.Name, 0, false, "")
+		return jsonToolResult(res), nil
+
+	case "restore_host":
+		var args struct {
+			Host string `json:"host"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errorToolResult("invalid arguments: " + err.Error()), nil
+		}
+		args.Host = strings.TrimSpace(args.Host)
+		if args.Host == "" {
+			return errorToolResult("host is required"), nil
+		}
+		id := s.audit.Start(name, args.Host, "restore", false, cancel)
+		restored, err := s.backend.RestoreHost(callCtx, args.Host)
+		if err != nil {
+			s.audit.Finish(id, AuditError, args.Host, 0, false, err.Error())
+			return errorToolResult(err.Error()), nil
+		}
+		s.audit.Finish(id, AuditOK, restored.Name, 0, false, "")
+		return jsonToolResult(restored), nil
+
+	case "list_folders":
+		var args struct {
+			Query string `json:"query"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errorToolResult("invalid arguments: " + err.Error()), nil
+		}
+		id := s.audit.Start(name, "", strings.TrimSpace(args.Query), false, cancel)
+		folders, err := s.backend.ListFolders(callCtx, args.Query)
+		if err != nil {
+			s.audit.Finish(id, AuditError, "", 0, false, err.Error())
+			return errorToolResult(err.Error()), nil
+		}
+		if folders == nil {
+			folders = []FolderInfo{}
+		}
+		s.audit.Finish(id, AuditOK, "", 0, false, "")
+		return jsonToolResult(map[string]any{
+			"count":   len(folders),
+			"folders": folders,
+		}), nil
+
+	case "list_keys":
+		var args struct {
+			Query string `json:"query"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errorToolResult("invalid arguments: " + err.Error()), nil
+		}
+		id := s.audit.Start(name, "", strings.TrimSpace(args.Query), false, cancel)
+		keys, err := s.backend.ListKeys(callCtx, args.Query)
+		if err != nil {
+			s.audit.Finish(id, AuditError, "", 0, false, err.Error())
+			return errorToolResult(err.Error()), nil
+		}
+		if keys == nil {
+			keys = []KeyInfo{}
+		}
+		s.audit.Finish(id, AuditOK, "", 0, false, "")
+		return jsonToolResult(map[string]any{
+			"count": len(keys),
+			"keys":  keys,
 		}), nil
 
 	case "list_sessions":
@@ -681,10 +882,10 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 }
 
 func toolDefinitions() []map[string]any {
-	return []map[string]any{
+	tools := []map[string]any{
 		{
 			"name":        "list_hosts",
-			"description": "List saved SSH servers accessible to MCP (credentials are never exposed). Use the returned id or name in ssh_exec, sftp_list, and sftp_read.",
+			"description": "List saved SSH servers accessible to MCP (credentials are never exposed). Use the returned id or name in get_host, update_host, delete_host, ssh_exec, sftp_list, and sftp_read.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -696,10 +897,17 @@ func toolDefinitions() []map[string]any {
 						"type":        "string",
 						"description": "Optional folder path substring filter.",
 					},
+					"include_deleted": map[string]any{
+						"type":        "boolean",
+						"description": "When true, also include soft-deleted hosts (default false).",
+					},
 				},
 			},
 		},
-		{
+	}
+	tools = append(tools, hostCRUDToolDefinitions()...)
+	tools = append(tools,
+		map[string]any{
 			"name":        "list_sessions",
 			"description": "List currently open SSH session tabs in Finallyshell along with connection status and working directory.",
 			"inputSchema": map[string]any{
@@ -707,7 +915,7 @@ func toolDefinitions() []map[string]any {
 				"properties": map[string]any{},
 			},
 		},
-		{
+		map[string]any{
 			"name":        "ssh_exec",
 			"description": "Execute a non-interactive shell command on an allowed SSH server over an isolated exec channel and return exit_code, stdout, and stderr. High-risk commands pause for interactive user approval in Finallyshell.",
 			"inputSchema": map[string]any{
@@ -733,7 +941,7 @@ func toolDefinitions() []map[string]any {
 				},
 			},
 		},
-		{
+		map[string]any{
 			"name":        "sftp_list",
 			"description": "List directory entries on an allowed SSH server over SFTP.",
 			"inputSchema": map[string]any{
@@ -751,7 +959,7 @@ func toolDefinitions() []map[string]any {
 				},
 			},
 		},
-		{
+		map[string]any{
 			"name":        "sftp_read",
 			"description": "Read a UTF-8 text file from an allowed SSH server over SFTP with optional line range (binary files are rejected).",
 			"inputSchema": map[string]any{
@@ -777,7 +985,8 @@ func toolDefinitions() []map[string]any {
 				},
 			},
 		},
-	}
+	)
+	return tools
 }
 
 // ConfigSnippet returns a ready-to-paste stdio MCP client JSON configuration
